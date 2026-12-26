@@ -1524,10 +1524,66 @@ export const makeChatsSocket = (config: SocketConfig) => {
 	/** Unmute a contact's status updates. */
 	const unmuteStatus = (jid: string) => chatModify({ muteStatus: false }, jid)
 
+	const agentsMap = new Map<string, { id: string; name?: string; deviceId?: number; deleted?: boolean; removed?: boolean; isMe?: boolean }>()
+	const chatAssignmentsMap = new Map<string, string>()
+
+	ev.on('agent.update', agent => {
+		if (agent.removed) {
+			agentsMap.delete(agent.id)
+		} else {
+			agentsMap.set(agent.id, { ...agentsMap.get(agent.id), ...agent })
+		}
+	})
+
+	ev.on('chat-assignment.update', ({ jid, agentId }) => {
+		if (agentId) {
+			chatAssignmentsMap.set(jid, agentId)
+		} else {
+			chatAssignmentsMap.delete(jid)
+		}
+	})
+
+	/** Fetch all linked business agents. */
+	const getAgents = async () => Array.from(agentsMap.values())
+
+	/** Get the currently assigned business agent for a chat, if any. */
+	const getChatAssignment = async (jid: string) => {
+		const agentId = chatAssignmentsMap.get(jid)
+		if (!agentId) return undefined
+		return agentsMap.get(agentId) || { id: agentId }
+	}
+
+	/** Assign or transfer a chat to a business agent. */
+	const assignChat = async (jid: string, agent: string | { id: string }) => {
+		const agentId = typeof agent === 'string' ? agent : agent.id
+		await chatModify({ assignChat: agentId }, jid)
+		chatAssignmentsMap.set(jid, agentId)
+	}
+
+	/** Unassign a chat from its current business agent. */
+	const unassignChat = async (jid: string) => {
+		await chatModify({ assignChat: null }, jid)
+		chatAssignmentsMap.delete(jid)
+	}
+
+	/** Get all chat JIDs currently assigned to a specific agent. */
+	const getAssignedChats = async (agentId: string) => {
+		const jids: string[] = []
+		for (const [jid, assignedId] of chatAssignmentsMap.entries()) {
+			if (assignedId === agentId) jids.push(jid)
+		}
+		return jids
+	}
+
 	return {
 		...sock,
 		muteStatus,
 		unmuteStatus,
+		getAgents,
+		getChatAssignment,
+		assignChat,
+		unassignChat,
+		getAssignedChats,
 		reportSpam,
 		checkStatusWA,
 		serverProps,

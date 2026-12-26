@@ -617,6 +617,18 @@ export const chatModificationToAppPatch = (mod: ChatModification, jid: string) =
 			apiVersion: 6,
 			operation: OP.SET
 		}
+	} else if ('assignChat' in mod) {
+		patch = {
+			syncAction: {
+				chatAssignment: {
+					deviceAgentID: mod.assignChat || ''
+				}
+			},
+			index: ['chat_assignment', jid],
+			type: 'regular_low',
+			apiVersion: 7,
+			operation: mod.assignChat ? OP.SET : OP.REMOVE
+		}
 	} else if ('archive' in mod) {
 		patch = {
 			syncAction: {
@@ -866,6 +878,20 @@ export const processSyncAction = (
 				muted: !!action.userStatusMuteAction.muted
 			}
 		} as any)
+	} else if (action?.agentAction) {
+		const deleted = !!action.agentAction.isDeleted
+		ev.emit('agent.update', {
+			id: id!,
+			name: action.agentAction.name || undefined,
+			deviceId: action.agentAction.deviceID ?? undefined,
+			deleted,
+			removed: deleted
+		})
+	} else if (action?.chatAssignment) {
+		ev.emit('chat-assignment.update', {
+			jid: id!,
+			agentId: action.chatAssignment.deviceAgentID || ''
+		})
 	} else if (action?.archiveChatAction || type === 'archive' || type === 'unarchive') {
 		// okay so we've to do some annoying computation here
 		// when we're initially syncing the app state

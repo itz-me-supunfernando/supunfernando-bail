@@ -175,6 +175,14 @@ export const makeNewsletterSocket = (config: SocketConfig) => {
 			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
 		},
 
+		newsletterMuteStatus: (jid: string) => {
+			return executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
+		},
+
+		newsletterUnmuteStatus: (jid: string) => {
+			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
+		},
+
 		newsletterUpdateName: async (jid: string, name: string) => {
 			return await newsletterUpdate(jid, { name })
 		},

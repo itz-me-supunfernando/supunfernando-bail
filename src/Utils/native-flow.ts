@@ -37,7 +37,11 @@ export const NATIVE_FLOW_NAMES = Object.freeze([
 	'send_location',
 	'review_and_pay',
 	'review_order',
-	'transaction_details'
+	'transaction_details',
+	'voice_call',
+	'view_product',
+	'automated_greeting_message_view_catalog',
+	'open_webview'
 ] as const)
 
 const BUTTON_NAME_TO_FLOW: Record<string, string> = Object.freeze({
@@ -369,4 +373,70 @@ export const resolveNativeFlowButtons = (rawButtons: any) => {
 			)
 		}
 	})
+}
+
+export function buildA2UIFormParams(form: {
+	button?: string
+	steps?: Array<any>
+}) {
+	const steps = Array.isArray(form?.steps) ? form.steps : []
+	const stepIds: string[] = []
+	const components: Array<Record<string, any>> = []
+
+	steps.forEach((step, idx) => {
+		const id = step?.id || `step_${idx + 1}`
+		stepIds.push(id)
+
+		if (step?.type === 'text') {
+			components.push({
+				id,
+				component: 'InputFields',
+				label: step.label || '',
+				fields: (step.fields || []).map((f: any) => ({
+					id: f.id,
+					label: f.label,
+					type: f.type || 'text',
+					required: !!f.required
+				}))
+			})
+		} else {
+			const hasChildren = Array.isArray(step?.options) && step.options.some((o: any) => Array.isArray(o?.children))
+			components.push({
+				id,
+				component: hasChildren ? 'CompositePillWithChoicePicker' : 'ChoicePicker',
+				variant: step?.multiple ? 'multipleSelection' : 'mutuallyExclusive',
+				label: step?.label || '',
+				...(step?.allowCustomAnswer ? { allowCustomAnswer: true } : {}),
+				options: step?.options || []
+			})
+		}
+	})
+
+	const messageParams = {
+		version: '2',
+		payload: {
+			type: 'a2ui_form',
+			data: {
+				root: 'form',
+				components: [
+					{
+						id: 'form',
+						component: 'form',
+						children: stepIds
+					},
+					...components
+				]
+			}
+		}
+	}
+
+	return {
+		button: {
+			name: 'form_message',
+			buttonParamsJson: JSON.stringify({
+				display_text: form?.button || 'Open form'
+			})
+		},
+		messageParamsJson: JSON.stringify(messageParams)
+	}
 }

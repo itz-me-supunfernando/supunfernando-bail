@@ -1186,9 +1186,75 @@ await sock.chatModify({ muteStatus: true }, '9477xxxxxxx@s.whatsapp.net')
 // Unmute a contact's status updates
 await sock.unmuteStatus('9477xxxxxxx@s.whatsapp.net')
 
-// 2. Mute / Unmute a Newsletter (Channel)
+// 2. Mute / Unmute a Newsletter (Channel) & Newsletter Status
 await sock.newsletterMute('120363xxxxxxxx@newsletter')
 await sock.newsletterUnmute('120363xxxxxxxx@newsletter')
+await sock.newsletterMuteStatus('120363xxxxxxxx@newsletter')
+await sock.newsletterUnmuteStatus('120363xxxxxxxx@newsletter')
+```
+
+### 📝 Interactive Forms (`interactive.form` & `a2ui_form`)
+
+```javascript
+await sock.sendMessage(jid, {
+    interactive: {
+        body: 'How was your order?',
+        form: {
+            button: 'Give feedback',
+            steps: [
+                {
+                    type: 'choice',
+                    id: 'rating',
+                    label: 'How do you rate us?',
+                    options: [
+                        { id: 'great', title: 'Great' },
+                        { id: 'okay', title: 'Okay' },
+                        { id: 'bad', title: 'Not so good' }
+                    ]
+                },
+                {
+                    type: 'choice',
+                    id: 'topics',
+                    label: 'What should we improve?',
+                    multiple: true,
+                    allowCustomAnswer: true,
+                    options: [
+                        { id: 'delivery', title: 'Delivery' },
+                        { id: 'price', title: 'Prices' }
+                    ]
+                },
+                {
+                    type: 'text',
+                    label: 'About you',
+                    fields: [
+                        { id: 'name', label: 'Your name', required: true },
+                        { id: 'city', label: 'Your city' }
+                    ]
+                }
+            ]
+        }
+    }
+})
+```
+
+### 🤖 Business AI Agent & Chat Assignment
+
+```javascript
+const agents = await sock.getAgents()
+const available = agents.filter(a => !a.deleted)
+if (available[0]) {
+    await sock.assignChat(jid, available[0])
+    const assigned = await sock.getChatAssignment(jid)
+    const chats = await sock.getAssignedChats(available[0].id)
+}
+await sock.unassignChat(jid)
+
+sock.ev.on('chat-assignment.update', ({ jid, agentId }) => {
+    console.log('Assignment updated:', jid, agentId)
+})
+sock.ev.on('agent.update', (agent) => {
+    console.log('Agent updated:', agent)
+})
 ```
 
 ---

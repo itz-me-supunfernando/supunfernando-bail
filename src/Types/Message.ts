@@ -289,6 +289,49 @@ export type AnyRegularMessageContent = (
 	  }
 	| { react: proto.Message.IReactionMessage }
 	| {
+			interactive: {
+				body?: string | { text: string }
+				footer?: string | { text: string }
+				title?: string
+				subtitle?: string
+				header?: proto.Message.InteractiveMessage.IHeader
+				form?: {
+					button?: string
+					steps: Array<
+						| {
+								type: 'choice'
+								id?: string
+								label: string
+								multiple?: boolean
+								allowCustomAnswer?: boolean
+								options: Array<{
+									id: string
+									title: string
+									children?: any[]
+								}>
+						  }
+						| {
+								type: 'text'
+								id?: string
+								label: string
+								fields: Array<{
+									id: string
+									label: string
+									type?: string
+									required?: boolean
+								}>
+						  }
+					>
+				}
+				buttons?: any[]
+				nativeFlowMessage?: proto.Message.InteractiveMessage.INativeFlowMessage
+				messageParamsJson?: string
+			}
+	  }
+	| {
+			interactiveMessage: proto.Message.IInteractiveMessage
+	  }
+	| {
 			buttonReply: ButtonReplyInfo
 			type: 'template' | 'plain'
 	  }

@@ -102,6 +102,10 @@ export type ChatModification =
 			muteStatus: boolean
 	  }
 	| {
+			/** assign or unassign a chat to a business agent */
+			assignChat: string | null
+	  }
+	| {
 			clear: boolean
 			lastMessages: LastMessageList
 	  }

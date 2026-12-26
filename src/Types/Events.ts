@@ -126,6 +126,17 @@ export type BaileysEventMap = {
 
 	'message-capping.update': NewChatMessageCapInfo
 
+	/** Business AI Agent / Chat Assignment events */
+	'chat-assignment.update': { jid: string; agentId: string }
+	'agent.update': {
+		id: string
+		name?: string
+		deviceId?: number
+		deleted?: boolean
+		removed?: boolean
+		isMe?: boolean
+	}
+
 	/** Settings and actions sync events */
 	'chats.lock': { id: string; locked: boolean }
 	'settings.update':
