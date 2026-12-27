@@ -52,6 +52,17 @@ export const executeWMexQuery = async <T>(
 		if (typeof response !== 'undefined') {
 			return response as T
 		}
+		if (data?.data && typeof data.data === 'object') {
+			const values = Object.values(data.data)
+			if (values.length === 1 && typeof values[0] !== 'undefined') {
+				return values[0] as T
+			}
+			return data.data as T
+		}
+	}
+
+	if (result?.attrs?.type === 'result' && !getBinaryNodeChild(result, 'error')) {
+		return true as unknown as T
 	}
 
 	const action = (dataPath || '').startsWith('xwa2_')

@@ -165,20 +165,52 @@ export const makeNewsletterSocket = (config: SocketConfig) => {
 			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNFOLLOW, XWAPaths.xwa2_newsletter_leave_v2, 'set')
 		},
 
-		newsletterMute: (jid: string) => {
-			return executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
+		newsletterMute: async (jid: string) => {
+			try {
+				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'get')
+			} catch {
+				try {
+					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
+				} catch {
+					return await sock.chatModify({ mute: -1 }, jid)
+				}
+			}
 		},
 
-		newsletterUnmute: (jid: string) => {
-			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
+		newsletterUnmute: async (jid: string) => {
+			try {
+				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'get')
+			} catch {
+				try {
+					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
+				} catch {
+					return await sock.chatModify({ mute: null }, jid)
+				}
+			}
 		},
 
-		newsletterMuteStatus: (jid: string) => {
-			return executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
+		newsletterMuteStatus: async (jid: string) => {
+			try {
+				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'get')
+			} catch {
+				try {
+					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
+				} catch {
+					return await sock.chatModify({ mute: -1 }, jid)
+				}
+			}
 		},
 
-		newsletterUnmuteStatus: (jid: string) => {
-			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
+		newsletterUnmuteStatus: async (jid: string) => {
+			try {
+				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'get')
+			} catch {
+				try {
+					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
+				} catch {
+					return await sock.chatModify({ mute: null }, jid)
+				}
+			}
 		},
 
 		newsletterUpdateName: async (jid: string, name: string) => {
