@@ -1,7 +1,7 @@
 /* supunfernando-baileys — Maintained by Mr. Supun Fernando (https://supunofc.site). */
 import { Boom } from '../Foundation/boom.js';
 import { proto } from '../../WAProto/index.js';
-import { getNativeFlowNameByButtonName } from './native-flow.js';
+import { buildA2UIFormParams, getNativeFlowNameByButtonName } from './native-flow.js';
 
 const MIXED_NATIVE_FLOW = 'mixed';
 const MAX_QUICK_REPLY_BUTTONS = 10;
@@ -228,6 +228,23 @@ const buildInteractiveHeader = async (header = {}, prepareMedia) => {
 };
 
 export const buildInteractiveMessage = async (options, prepareMedia, logger) => {
+    if (options.form && !options.nativeFlow && !options.carousel) {
+        const { button, messageParamsJson } = buildA2UIFormParams(options.form);
+        options = {
+            ...options,
+            nativeFlow: {
+                buttons: [button],
+                messageParamsJson,
+                messageVersion: 1
+            }
+        };
+    }
+    else if (options.nativeFlowMessage && !options.nativeFlow && !options.carousel) {
+        options = {
+            ...options,
+            nativeFlow: options.nativeFlowMessage
+        };
+    }
     if (!!options.nativeFlow === !!options.carousel) {
         throw new Boom('Set exactly one of interactive.nativeFlow or interactive.carousel', { statusCode: 400 });
     }
@@ -236,10 +253,10 @@ export const buildInteractiveMessage = async (options, prepareMedia, logger) => 
         message.header = await buildInteractiveHeader(options.header, prepareMedia);
     }
     if (options.body !== undefined) {
-        message.body = { text: options.body };
+        message.body = typeof options.body === 'string' ? { text: options.body } : options.body;
     }
     if (options.footer !== undefined) {
-        message.footer = { text: options.footer };
+        message.footer = typeof options.footer === 'string' ? { text: options.footer } : options.footer;
     }
     if (options.nativeFlow) {
         const buttons = options.nativeFlow.buttons.map(buildNativeFlowButton);
