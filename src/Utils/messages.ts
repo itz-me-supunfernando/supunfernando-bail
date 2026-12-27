@@ -1223,6 +1223,48 @@ export const generateWAMessageContent = async (
 				initiatedByMe: true
 			}
 		}
+	} else if (hasProp(msg, 'interactive')) {
+		const ix: any = msg.interactive || {}
+		const interactiveMessage: proto.Message.IInteractiveMessage = {}
+
+		if (ix.body) {
+			interactiveMessage.body = typeof ix.body === 'string' ? { text: ix.body } : ix.body
+		}
+		if (ix.footer) {
+			interactiveMessage.footer = typeof ix.footer === 'string' ? { text: ix.footer } : ix.footer
+		}
+		if (ix.header) {
+			interactiveMessage.header = ix.header
+		} else if (ix.title || ix.subtitle) {
+			interactiveMessage.header = {
+				title: ix.title,
+				subtitle: ix.subtitle,
+				hasMediaAttachment: false
+			}
+		}
+
+		if (ix.form) {
+			const { button, messageParamsJson } = buildA2UIFormParams(ix.form)
+			interactiveMessage.nativeFlowMessage = {
+				messageVersion: 1,
+				buttons: [button],
+				messageParamsJson
+			}
+		} else if (ix.nativeFlowMessage) {
+			interactiveMessage.nativeFlowMessage = ix.nativeFlowMessage
+		} else if (Array.isArray(ix.buttons)) {
+			interactiveMessage.nativeFlowMessage = {
+				messageVersion: 1,
+				buttons: resolveNativeFlowButtons(ix.buttons) as any,
+				...(ix.messageParamsJson ? { messageParamsJson: ix.messageParamsJson } : {})
+			}
+		}
+
+		m = { interactiveMessage }
+	} else if (hasProp(msg, 'interactiveMessage')) {
+		m = {
+			interactiveMessage: proto.Message.InteractiveMessage.create(msg.interactiveMessage)
+		}
 	} else {
 		m = await prepareWAMessageMedia(msg as any, options)
 	}
@@ -1448,48 +1490,6 @@ export const generateWAMessageContent = async (
 			interactiveMessage.footer = { text: msg.footer }
 		}
 		m = { interactiveMessage }
-	} else if (hasProp(msg, 'interactive')) {
-		const ix: any = msg.interactive || {}
-		const interactiveMessage: proto.Message.IInteractiveMessage = {}
-
-		if (ix.body) {
-			interactiveMessage.body = typeof ix.body === 'string' ? { text: ix.body } : ix.body
-		}
-		if (ix.footer) {
-			interactiveMessage.footer = typeof ix.footer === 'string' ? { text: ix.footer } : ix.footer
-		}
-		if (ix.header) {
-			interactiveMessage.header = ix.header
-		} else if (ix.title || ix.subtitle) {
-			interactiveMessage.header = {
-				title: ix.title,
-				subtitle: ix.subtitle,
-				hasMediaAttachment: false
-			}
-		}
-
-		if (ix.form) {
-			const { button, messageParamsJson } = buildA2UIFormParams(ix.form)
-			interactiveMessage.nativeFlowMessage = {
-				messageVersion: 1,
-				buttons: [button],
-				messageParamsJson
-			}
-		} else if (ix.nativeFlowMessage) {
-			interactiveMessage.nativeFlowMessage = ix.nativeFlowMessage
-		} else if (Array.isArray(ix.buttons)) {
-			interactiveMessage.nativeFlowMessage = {
-				messageVersion: 1,
-				buttons: resolveNativeFlowButtons(ix.buttons) as any,
-				...(ix.messageParamsJson ? { messageParamsJson: ix.messageParamsJson } : {})
-			}
-		}
-
-		m = { interactiveMessage }
-	} else if (hasProp(msg, 'interactiveMessage')) {
-		m = {
-			interactiveMessage: proto.Message.InteractiveMessage.create(msg.interactiveMessage)
-		}
 	} else if (hasProp(msg, 'requestPaymentFrom')) {
 		const requestPaymentMessage = {
 			amount: {
