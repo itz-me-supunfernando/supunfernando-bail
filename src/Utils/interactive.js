@@ -598,3 +598,19 @@ export const getInteractiveResponse = message => {
     }
     return undefined;
 };
+
+export const getButtonReplyInfo = message => {
+    const res = getInteractiveResponse(message);
+    if (!res || (res.type !== 'buttons' && res.type !== 'template' && res.type !== 'native_flow')) {
+        return undefined;
+    }
+    return res;
+};
+
+export const getListReplyInfo = message => {
+    const res = getInteractiveResponse(message);
+    if (!res || res.type !== 'list') {
+        return undefined;
+    }
+    return res;
+};
