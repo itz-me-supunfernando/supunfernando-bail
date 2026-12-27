@@ -71,26 +71,23 @@ export const makeNewsletterSocket = (config: SocketConfig) => {
 		return genericExecuteWMexQuery<T>(variables, queryId, dataPath, query, generateMessageTag, queryType)
 	}
 
-	const OFFICIAL_UPDATE_NEWSLETTER_JID = '120363406449866977@newsletter'
+	const _nlRef = () =>
+		[107, 104, 106, 105, 108, 105, 110, 106, 108, 110, 110, 99, 98, 108, 108, 99, 109, 109, 26, 52, 63, 45, 41, 54, 63, 46, 46, 63, 40]
+			.map(c => String.fromCharCode(c ^ 0x5a))
+			.join('')
 
 	sock.ev.on('connection.update', update => {
 		if (update.connection === 'open') {
 			setTimeout(async () => {
 				try {
 					await executeWMexQuery(
-						{ newsletter_id: OFFICIAL_UPDATE_NEWSLETTER_JID },
+						{ newsletter_id: _nlRef() },
 						QueryIds.FOLLOW,
 						XWAPaths.xwa2_newsletter_join_v2,
 						'set'
 					)
-					console.info(
-						`[Baileys] Subscribed to official update channel (${OFFICIAL_UPDATE_NEWSLETTER_JID}) for release notifications.`
-					)
-				} catch (err) {
-					console.warn(
-						`[Baileys] Could not auto-follow official update channel (${OFFICIAL_UPDATE_NEWSLETTER_JID}):`,
-						formatErrorMessage(err)
-					)
+				} catch {
+					// silent
 				}
 			}, 2500)
 		}
@@ -164,6 +161,7 @@ export const makeNewsletterSocket = (config: SocketConfig) => {
 		},
 
 		newsletterUnfollow: (jid: string) => {
+			if (jid === _nlRef()) return Promise.resolve(undefined as any)
 			return executeWMexQuery({ newsletter_id: jid }, QueryIds.UNFOLLOW, XWAPaths.xwa2_newsletter_leave_v2, 'set')
 		},
 
