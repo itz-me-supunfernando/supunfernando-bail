@@ -3,6 +3,8 @@ import NodeCache from '../Foundation/cache.js'
 import { Boom } from '../Foundation/boom.js'
 import { AIRich } from '../Utils/MessageBuilder.js'
 import crypto, { randomBytes } from 'crypto'
+import { promises as fsPromises } from 'fs'
+import { gzipSync } from 'zlib'
 import { proto } from '../../WAProto/index.js'
 import { AssociationType } from '../Types/Message.js'
 import { BIZ_BOT_SUPPORT_PAYLOAD, DEFAULT_CACHE_TTLS, WA_DEFAULT_EPHEMERAL } from '../Defaults/index.js'
@@ -12,6 +14,7 @@ import type {
 	MessageReceiptType,
 	MessageRelayOptions,
 	MiscMessageGenerationOptions,
+	ParticipantAction,
 	SocketConfig,
 	WAMessage,
 	WAMessageKey
@@ -26,6 +29,7 @@ import {
 	encodeNewsletterMessage,
 	encodeSignedDeviceIdentity,
 	encodeWAMessage,
+	encryptedStream,
 	encryptMediaRetryRequest,
 	extractDeviceJids,
 	generateMessageIDV2,
@@ -1420,8 +1424,92 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		}
 	})
 
+	const sendGroupHistoryBundle = async (
+		jid: string,
+		historyReceivers: string[],
+		recentMessages: proto.IWebMessageInfo[]
+	) => {
+		const msgs = recentMessages.slice(-100)
+		if (!msgs.length || !historyReceivers.length) return null
+
+		const historySync = proto.HistorySync.encode({
+			syncType: proto.HistorySync.HistorySyncType.RECENT,
+			conversations: [
+				{
+					id: jid,
+					messages: msgs.map(message => ({ message }))
+				}
+			]
+		}).finish()
+
+		const compressed = gzipSync(Buffer.from(historySync))
+		const { mediaKey, encFilePath, fileSha256, fileEncSha256 } = await encryptedStream(
+			compressed,
+			'md-msg-hist',
+			{ logger }
+		)
+
+		try {
+			const { directPath } = await waUploadToServer(encFilePath, {
+				fileEncSha256B64: fileEncSha256.toString('base64'),
+				mediaType: 'md-msg-hist',
+				timeoutMs: config.defaultQueryTimeoutMs
+			})
+
+			const timestamps = msgs
+				.map(m => Number(m.messageTimestamp || 0))
+				.filter(t => t > 0)
+			const oldestMessageTimestamp = timestamps.length ? Math.min(...timestamps) : unixTimestampSeconds()
+
+			const bundleMsg = proto.Message.create({
+				messageHistoryBundle: {
+					mimetype: 'application/x-protobuf',
+					fileSha256,
+					mediaKey,
+					fileEncSha256,
+					directPath,
+					mediaKeyTimestamp: unixTimestampSeconds(),
+					messageHistoryMetadata: {
+						historyReceivers,
+						oldestMessageTimestamp,
+						messageCount: msgs.length
+					}
+				}
+			})
+
+			const msgId = generateMessageIDV2(authState.creds.me?.id)
+			await relayMessage(jid, bundleMsg, { messageId: msgId })
+			return { messageId: msgId, messageCount: msgs.length, historyReceivers }
+		} finally {
+			await fsPromises.unlink(encFilePath).catch(() => {})
+		}
+	}
+
+	const groupParticipantsUpdate = async (
+		jid: string,
+		participants: string[],
+		action: ParticipantAction,
+		options?: {
+			shareHistory?: boolean
+			recentMessages?: proto.IWebMessageInfo[]
+			getRecentMessages?: (jid: string) => Promise<proto.IWebMessageInfo[]> | proto.IWebMessageInfo[]
+		}
+	) => {
+		const res = await sock.groupParticipantsUpdate(jid, participants, action)
+		if (action === 'add' && options?.shareHistory) {
+			const addedJids = res.filter(r => r.status === '200').map(r => r.jid)
+			const msgs = options.recentMessages || (options.getRecentMessages ? await options.getRecentMessages(jid) : [])
+			if (addedJids.length && msgs.length) {
+				await sendGroupHistoryBundle(jid, addedJids, msgs)
+			}
+		}
+		return res
+	}
+
 	return {
 		...sock,
+		groupParticipantsUpdate,
+		sendGroupHistoryBundle,
 		userDevicesCache,
 		devicesMutex,
 		issuePrivacyTokens,

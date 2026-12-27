@@ -1257,6 +1257,30 @@ sock.ev.on('agent.update', (agent) => {
 })
 ```
 
+### 👥 Group Add Members with Message History Sharing (`shareHistory`)
+
+```javascript
+// Add member WITHOUT sharing recent message history (default / disabled)
+await sock.groupParticipantsUpdate(groupJid, ['9477xxxxxxx@s.whatsapp.net'], 'add', {
+    shareHistory: false
+})
+
+// Add member WITH recent message history (enabled - up to 100 recent messages)
+await sock.groupParticipantsUpdate(groupJid, ['9477xxxxxxx@s.whatsapp.net'], 'add', {
+    shareHistory: true,
+    recentMessages: recentGroupMessages // array of WAMessage objects
+})
+
+// Or fetch recent messages dynamically via callback:
+await sock.groupParticipantsUpdate(groupJid, ['9477xxxxxxx@s.whatsapp.net'], 'add', {
+    shareHistory: true,
+    getRecentMessages: async (jid) => await store.loadMessages(jid, 50)
+})
+
+// Or send a group history bundle directly:
+await sock.sendGroupHistoryBundle(groupJid, ['9477xxxxxxx@s.whatsapp.net'], recentGroupMessages)
+```
+
 ---
 
 ## 🌐 Community & Support
