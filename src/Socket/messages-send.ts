@@ -1471,7 +1471,7 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 					mediaKeyTimestamp: unixTimestampSeconds(),
 					messageHistoryMetadata: {
 						historyReceivers,
-						oldestMessageTimestamp,
+						oldestMessageTimestampInBundle: oldestMessageTimestamp,
 						messageCount: msgs.length
 					}
 				}
@@ -1497,7 +1497,10 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 	) => {
 		const res = await sock.groupParticipantsUpdate(jid, participants, action)
 		if (action === 'add' && options?.shareHistory) {
-			const addedJids = res.filter(r => r.status === '200').map(r => r.jid)
+			const addedJids = res
+				.filter(r => r.status === '200')
+				.map(r => r.jid)
+				.filter((j): j is string => Boolean(j))
 			const msgs = options.recentMessages || (options.getRecentMessages ? await options.getRecentMessages(jid) : [])
 			if (addedJids.length && msgs.length) {
 				await sendGroupHistoryBundle(jid, addedJids, msgs)
