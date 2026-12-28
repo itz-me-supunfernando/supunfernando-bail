@@ -1362,9 +1362,13 @@ await sock.sendMetaAiCode(jid, {
     feedbackButtons: true
 })
 
-// 3. View-Once Text & Interactive Confirm / Waiters
+// 3. View-Once Text, View-Once Sticker & Interactive Confirm / Waiters
 await sock.sendViewOnceText(jid, 'the code is 4821')
 const secret = getViewOnceText(msg)
+
+// View-Once Sticker (from buffer, URL, or quoted sticker)
+await sock.sendViewOnceSticker(jid, fs.readFileSync('./sticker.webp'), { quoted: msg })
+await sock.sendMessage(jid, { viewOnceSticker: fs.readFileSync('./sticker.webp') }, { quoted: msg })
 
 const { id } = await sock.askButtons(jid, { text: 'Sure?', buttons: [{ text: 'Yes', id: 'y' }, { text: 'No', id: 'n' }] }, { from: sender, timeout: 30000 })
 const ok = await sock.sendConfirm(jid, { text: 'Delete this file?', yes: 'Delete', no: 'Keep' }, { from: sender })
