@@ -460,6 +460,23 @@ export declare function sendAiActionMessage(sock: any, jid: string, text: string
     sendOptions?: any;
 }): Promise<any>;
 
+export declare function sendMetaAiCode(sock: any, jid: string, options?: {
+    title?: string;
+    footer?: string;
+    botJid?: string;
+    blocks?: Array<{
+        type: 'code' | 'text';
+        language?: string;
+        code?: string;
+        text?: string;
+    }>;
+    feedbackButtons?: boolean | string[];
+    suggestions?: any[];
+    quoted?: any;
+    forwardWrapper?: boolean;
+    sendOptions?: any;
+}): Promise<any>;
+
 export declare function sendBotFeedback(sock: any, jid: string, messageKey: any, kind?: string | number, text?: string): Promise<any>;
 
 export declare function parseBotFeedback(msg: any): {

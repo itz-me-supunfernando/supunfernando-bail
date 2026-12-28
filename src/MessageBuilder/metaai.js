@@ -933,6 +933,35 @@ export const sendAiActionMessage = async (sock, jid, text, options = {}) => {
     return sendMetaAiResponse(sock, jid, text, options)
 }
 
+export const sendMetaAiCode = async (sock, jid, options = {}) => {
+    const rich = new AIRich(sock)
+    if (options.title) rich.setTitle(options.title)
+    if (options.footer) rich.setFooter(options.footer)
+    if (options.botJid) rich.setBotJid(options.botJid)
+
+    const blocks = Array.isArray(options.blocks) ? options.blocks : []
+    for (const block of blocks) {
+        if (!block) continue
+        if (block.type === 'code') {
+            rich.addCode(block.language || 'text', String(block.code ?? ''))
+        } else if (block.type === 'text' || block.text) {
+            rich.addText(String(block.text ?? ''))
+        }
+    }
+
+    if (options.feedbackButtons) {
+        rich.addSuggest(Array.isArray(options.feedbackButtons) ? options.feedbackButtons : ['👍 Like', '👎 Unlike'])
+    } else if (Array.isArray(options.suggestions) && options.suggestions.length) {
+        rich.addSuggest(options.suggestions)
+    }
+
+    return rich.send(jid, {
+        quoted: options.quoted,
+        forwardWrapper: options.forwardWrapper ?? true,
+        ...options.sendOptions
+    })
+}
+
 export const sendBotFeedback = async (sock, jid, messageKey, kind = 'like', text) => {
     const FeedbackKind = proto.BotFeedbackMessage.BotFeedbackKind
     const resolvedKind = typeof kind === 'number'
