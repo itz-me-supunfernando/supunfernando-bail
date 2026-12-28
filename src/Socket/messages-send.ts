@@ -1530,7 +1530,7 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		}
 
 		const mappedButtons = buttons.map(b => {
-			const label = b.text ?? b.displayText ?? b.buttonText ?? 'Button'
+			const label = b.text ?? b.title ?? b.displayText ?? b.buttonText ?? 'Button'
 			const type = b.type ?? b.name
 			if (type === 'url' || type === 'cta_url' || b.url) {
 				return {
@@ -1677,10 +1677,107 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		return fullMsg
 	}
 
+	const sendBottomSheetMenu = async (
+		jid: string,
+		opts: {
+			title?: string
+			subtitle?: string
+			text?: string
+			footer?: string
+			buttonText?: string
+			rows?: Array<any>
+		},
+		options: MiscMessageGenerationOptions = {}
+	) => {
+		const rawRows = Array.isArray(opts?.rows) ? opts.rows : []
+		if (!rawRows.length) {
+			throw new Boom('sendBottomSheetMenu requires at least 1 row', { statusCode: 400 })
+		}
+
+		const selectRows: any[] = []
+		const ctaButtons: any[] = []
+
+		for (const r of rawRows) {
+			const title = r.title ?? r.displayText ?? r.text ?? 'Option'
+			if (r.url) {
+				ctaButtons.push({
+					name: 'cta_url',
+					displayText: title,
+					url: r.url,
+					merchantUrl: r.merchantUrl || r.url
+				})
+			} else if (r.copy || r.copyCode) {
+				ctaButtons.push({
+					name: 'cta_copy',
+					displayText: title,
+					copyCode: r.copyCode || r.copy
+				})
+			} else if (r.phoneNumber) {
+				ctaButtons.push({
+					name: 'cta_call',
+					displayText: title,
+					phoneNumber: r.phoneNumber
+				})
+			} else {
+				selectRows.push({
+					header: r.header,
+					title,
+					description: r.description,
+					id: r.id ?? title
+				})
+			}
+		}
+
+		const buttons: any[] = []
+		if (selectRows.length) {
+			buttons.push({
+				name: 'single_select',
+				buttonParamsJson: JSON.stringify({
+					title: opts.buttonText || opts.title || 'Open menu',
+					sections: [
+						{
+							title: opts.title || 'Menu',
+							rows: selectRows
+						}
+					]
+				})
+			})
+		}
+		buttons.push(...ctaButtons)
+
+		const header: any = opts.title || opts.subtitle
+			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
+			: undefined
+
+		const fullMsg = await generateWAMessage(
+			jid,
+			{
+				interactive: {
+					...(header ? { header } : {}),
+					body: opts.text ?? opts.subtitle ?? opts.title ?? '',
+					...(opts.footer ? { footer: opts.footer } : {}),
+					buttons
+				}
+			} as AnyMessageContent,
+			{
+				logger,
+				userJid: authState.creds.me!.id,
+				upload: waUploadToServer,
+				mediaCache: config.mediaCache,
+				options: config.options,
+				...options
+			}
+		)
+
+		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		return fullMsg
+	}
+
 	return {
 		...sock,
 		sendButtons,
 		sendInteractiveRows,
+		sendBottomSheetMenu,
 		groupParticipantsUpdate,
 		sendGroupHistoryBundle,
 		userDevicesCache,
@@ -1721,8 +1818,39 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			),
 		sendTable: (jid: string, title: string, headers: string[], rows: string[][], quoted?: WAMessage) =>
 			(sock as any).sendMessage(jid, { aiRich: { title, table: [headers, ...rows] } }, quoted ? { quoted } : {}),
-		sendList: (jid: string, title: string, items: string[][], quoted?: WAMessage) =>
-			(sock as any).sendMessage(jid, { aiRich: { title, table: [['Key', 'Value'], ...items] } }, quoted ? { quoted } : {}),
+		sendList: (jid: string, titleOrOpts: any, itemsOrOpts?: any, quoted?: WAMessage) => {
+			if (titleOrOpts && typeof titleOrOpts === 'object' && Array.isArray(titleOrOpts.sections)) {
+				const listContent = buildListMessageContent(titleOrOpts)
+				return (sock as any).sendMessage(jid, listContent, itemsOrOpts || {})
+			}
+			return (sock as any).sendMessage(
+				jid,
+				{ aiRich: { title: titleOrOpts, table: [['Key', 'Value'], ...(itemsOrOpts || [])] } },
+				quoted ? { quoted } : {}
+			)
+		},
+		sendRichMenuTabs: (
+			jid: string,
+			opts: {
+				title?: string
+				subtitle?: string
+				footer?: string
+				tabs?: Array<{ title?: string; options?: string[] }>
+			} = {},
+			sendOptions: any = {}
+		) => {
+			const r = new AIRich(sock as any)
+			if (opts.title) r.setTitle(opts.title)
+			if (opts.subtitle) r.addText(opts.subtitle)
+			if (opts.footer) r.setFooter(opts.footer)
+			for (const tab of opts.tabs || []) {
+				if (tab.title) r.addText(`*${tab.title}*`)
+				if (Array.isArray(tab.options) && tab.options.length) {
+					r.addSuggest(tab.options)
+				}
+			}
+			return r.send(jid, sendOptions)
+		},
 		sendLink: (jid: string, text: string, links: string[], quoted?: WAMessage) =>
 			(sock as any).sendMessage(
 				jid,

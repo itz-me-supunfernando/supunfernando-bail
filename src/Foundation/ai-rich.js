@@ -238,6 +238,29 @@ export class AIRichBuilder {
 		return this
 	}
 
+	title(title) {
+		return this.setTitle(title)
+	}
+
+	footer(footer) {
+		return this.setFooter(footer)
+	}
+
+	text(text, opts) {
+		return this.addText(text, opts)
+	}
+
+	table(rows, opts = {}) {
+		if (!Array.isArray(rows)) throw new TypeError('Table must be an array')
+		const fullRows = Array.isArray(opts?.headers) ? [opts.headers, ...rows] : rows
+		return this.addTable(fullRows, opts)
+	}
+
+	suggest(...items) {
+		const flat = items.length === 1 && Array.isArray(items[0]) ? items[0] : items
+		return this.addSuggest(flat)
+	}
+
 	setContextInfo(obj) {
 		if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) throw new TypeError('ContextInfo must be a plain object')
 		this._contextInfo = obj
