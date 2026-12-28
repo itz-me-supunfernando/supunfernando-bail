@@ -1585,7 +1585,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			}
 		)
 
-		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		await relayMessage(jid, fullMsg.message!, {
+			messageId: fullMsg.key.id!,
+			additionalNodes: buildInteractiveNodes(jid),
+			useCachedGroupMetadata: options.useCachedGroupMetadata
+		})
 		return fullMsg
 	}
 
@@ -1673,7 +1677,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			}
 		)
 
-		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		await relayMessage(jid, fullMsg.message!, {
+			messageId: fullMsg.key.id!,
+			additionalNodes: buildInteractiveNodes(jid),
+			useCachedGroupMetadata: options.useCachedGroupMetadata
+		})
 		return fullMsg
 	}
 
@@ -1769,7 +1777,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			}
 		)
 
-		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		await relayMessage(jid, fullMsg.message!, {
+			messageId: fullMsg.key.id!,
+			additionalNodes: buildInteractiveNodes(jid),
+			useCachedGroupMetadata: options.useCachedGroupMetadata
+		})
 		return fullMsg
 	}
 
@@ -1808,8 +1820,58 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		},
 		aiRich: () => new AIRich(sock as any),
 		airich: () => new AIRich(sock as any),
-		sendRichMessage: (jid: string, data: any, quoted?: WAMessage, opts: any = {}) =>
-			(sock as any).sendMessage(jid, { aiRich: data }, { ...(quoted ? { quoted } : {}), ...opts }),
+		sendRichMessage: (jid: string, data: any, quoted?: WAMessage, opts: any = {}) => {
+			if (opts?.rawRich) {
+				return (sock as any).sendMessage(jid, { aiRich: data }, { ...(quoted ? { quoted } : {}), ...opts })
+			}
+			const parts: string[] = []
+			if (data && typeof data === 'object') {
+				const title = data._title ?? data.title
+				const footer = data._footer ?? data.footer
+				if (title) parts.push(`*${title}*`)
+
+				if (Array.isArray(data._sections)) {
+					for (const sec of data._sections) {
+						const item = sec?.content ?? sec
+						if (!item) continue
+						if (item.text) parts.push(String(item.text))
+						if (Array.isArray(item.rows)) {
+							const rowLines = item.rows.map((r: any) =>
+								Array.isArray(r) ? r.join(' | ') : Array.isArray(r?.cells) ? r.cells.map((c: any) => c?.text ?? c).join(' | ') : String(r)
+							)
+							if (rowLines.length) parts.push('```\n' + rowLines.join('\n') + '\n```')
+						}
+						if (Array.isArray(item.code_blocks)) {
+							const codeStr = item.code_blocks.map((b: any) => b?.content ?? '').join('')
+							parts.push('```' + (item.language || '') + '\n' + codeStr + '\n```')
+						}
+						if (Array.isArray(item.prompts)) {
+							parts.push(item.prompts.map((p: any) => `• ${p?.prompt ?? p}`).join('\n'))
+						}
+					}
+					if (Array.isArray(data._submessages)) {
+						for (const sub of data._submessages) {
+							const prompts = sub?.suggestionMetadata?.prompts
+							if (Array.isArray(prompts) && prompts.length) {
+								parts.push('💡 ' + prompts.map((p: any) => p?.promptText ?? p).join(' · '))
+							}
+						}
+					}
+				} else {
+					if (data.text) parts.push(String(data.text))
+					if (data.code) parts.push('```' + (data.language || '') + '\n' + String(data.code) + '\n```')
+					if (Array.isArray(data.table)) {
+						parts.push('```\n' + data.table.map((r: any) => (Array.isArray(r) ? r.join(' | ') : String(r))).join('\n') + '\n```')
+					}
+					if (Array.isArray(data.sources || data.links)) {
+						parts.push((data.sources || data.links).map((l: any) => (typeof l === 'string' ? l : l?.url || l?.title)).filter(Boolean).join('\n'))
+					}
+				}
+				if (footer) parts.push(`_${footer}_`)
+			}
+			const textOut = parts.filter(Boolean).join('\n\n') || String(data ?? '')
+			return (sock as any).sendMessage(jid, { text: textOut }, { ...(quoted ? { quoted } : {}), ...opts })
+		},
 		sendCodeBlock: (jid: string, code: string, quoted?: WAMessage, opts: any = {}) =>
 			(sock as any).sendMessage(
 				jid,
@@ -1839,17 +1901,32 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			} = {},
 			sendOptions: any = {}
 		) => {
-			const r = new AIRich(sock as any)
-			if (opts.title) r.setTitle(opts.title)
-			if (opts.subtitle) r.addText(opts.subtitle)
-			if (opts.footer) r.setFooter(opts.footer)
-			for (const tab of opts.tabs || []) {
-				if (tab.title) r.addText(`*${tab.title}*`)
-				if (Array.isArray(tab.options) && tab.options.length) {
-					r.addSuggest(tab.options)
+			if (sendOptions?.rawRich) {
+				const r = new AIRich(sock as any)
+				if (opts.title) r.setTitle(opts.title)
+				if (opts.subtitle) r.addText(opts.subtitle)
+				if (opts.footer) r.setFooter(opts.footer)
+				for (const tab of opts.tabs || []) {
+					if (tab.title) r.addText(`*${tab.title}*`)
+					if (Array.isArray(tab.options) && tab.options.length) {
+						r.addSuggest(tab.options)
+					}
 				}
+				return r.send(jid, sendOptions)
 			}
-			return r.send(jid, sendOptions)
+			const parts: string[] = []
+			if (opts.title) parts.push(`*${opts.title}*`)
+			if (opts.subtitle) parts.push(opts.subtitle)
+			for (const tab of opts.tabs || []) {
+				const lines: string[] = []
+				if (tab.title) lines.push(`*${tab.title}*`)
+				if (Array.isArray(tab.options)) {
+					for (const opt of tab.options) lines.push(`• ${opt}`)
+				}
+				if (lines.length) parts.push(lines.join('\n'))
+			}
+			if (opts.footer) parts.push(`_${opts.footer}_`)
+			return (sock as any).sendMessage(jid, { text: parts.join('\n\n') || 'Menu' }, sendOptions)
 		},
 		sendLink: (jid: string, text: string, links: string[], quoted?: WAMessage) =>
 			(sock as any).sendMessage(

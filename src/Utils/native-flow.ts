@@ -166,7 +166,7 @@ export const resolveNativeFlowButtons = (rawButtons: any) => {
 		if (button.name && button.buttonParamsJson !== undefined) {
 			return button
 		}
-		const text = button.text ?? button.buttonText ?? button.display_text ?? ''
+		const text = button.text ?? button.buttonText ?? button.displayText ?? button.display_text ?? ''
 		const icon = button.icon?.toUpperCase()
 		const withIcon = (obj: Record<string, any>) => (icon ? { ...obj, icon } : obj)
 

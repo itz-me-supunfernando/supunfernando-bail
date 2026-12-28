@@ -900,6 +900,7 @@ export const generateWAMessageContent = async (
 		delete msg.raw
 		return msg as proto.IMessage
 	} else if (
+		hasProp(msg, 'aiRich') ||
 		hasProp(msg, 'code') ||
 		hasProp(msg, 'links') ||
 		hasProp(msg, 'table') ||
@@ -908,7 +909,7 @@ export const generateWAMessageContent = async (
 		hasProp(msg, 'aiDisclaimer') ||
 		(hasOptProp(msg, 'ai') && !!msg.ai)
 	) {
-		m = prepareRichResponseMessage(msg)
+		m = prepareRichResponseMessage(hasProp(msg, 'aiRich') ? msg.aiRich : msg)
 	} else if (hasProp(msg, 'text')) {
 		const extContent = { text: msg.text } as WATextMessage
 		let urlInfo = msg.linkPreview
@@ -1252,6 +1253,12 @@ export const generateWAMessageContent = async (
 			}
 		} else if (ix.nativeFlowMessage) {
 			interactiveMessage.nativeFlowMessage = ix.nativeFlowMessage
+		} else if (ix.nativeFlow && Array.isArray(ix.nativeFlow.buttons)) {
+			interactiveMessage.nativeFlowMessage = {
+				messageVersion: ix.nativeFlow.messageVersion ?? 1,
+				buttons: resolveNativeFlowButtons(ix.nativeFlow.buttons) as any,
+				...(ix.nativeFlow.messageParamsJson ? { messageParamsJson: ix.nativeFlow.messageParamsJson } : {})
+			}
 		} else if (Array.isArray(ix.buttons)) {
 			interactiveMessage.nativeFlowMessage = {
 				messageVersion: 1,

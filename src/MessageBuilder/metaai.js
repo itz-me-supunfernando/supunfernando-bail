@@ -910,13 +910,13 @@ export const sendMetaAiResponse = async (sock, jid, text, options = {}) => {
 export const sendAiActionMessage = async (sock, jid, text, options = {}) => {
     const isGroup = typeof jid === 'string' && jid.endsWith('@g.us')
     if (isGroup && options.groupFallback) {
-        return sock.sendMessage(
-            jid,
-            {
-                interactive: {
-                    body: String(text || ''),
-                    ...(options.footer ? { footer: options.footer } : {}),
-                    nativeFlow: {
+        if (options.interactive) {
+            return sock.sendMessage(
+                jid,
+                {
+                    interactive: {
+                        body: String(text || ''),
+                        ...(options.footer ? { footer: options.footer } : {}),
                         buttons: [
                             {
                                 name: 'cta_copy',
@@ -925,15 +925,43 @@ export const sendAiActionMessage = async (sock, jid, text, options = {}) => {
                             }
                         ]
                     }
-                }
-            },
-            { quoted: options.quoted, ...options.sendOptions }
-        )
+                },
+                { quoted: options.quoted, ...options.sendOptions }
+            )
+        }
+        const parts = [String(text || '')]
+        if (options.copyText && options.copyText !== text) {
+            parts.push(`📋 ${options.copyText}`)
+        }
+        if (options.footer) {
+            parts.push(`_${options.footer}_`)
+        }
+        return sock.sendMessage(jid, { text: parts.join('\n\n') }, { quoted: options.quoted, ...options.sendOptions })
     }
     return sendMetaAiResponse(sock, jid, text, options)
 }
 
 export const sendMetaAiCode = async (sock, jid, options = {}) => {
+    if (!options.rawRich) {
+        const parts = []
+        if (options.title) parts.push(`*${options.title}*`)
+        const blocks = Array.isArray(options.blocks) ? options.blocks : []
+        for (const block of blocks) {
+            if (!block) continue
+            if (block.type === 'code') {
+                parts.push('```' + (block.language || '') + '\n' + String(block.code ?? '') + '\n```')
+            } else if (block.type === 'text' || block.text) {
+                parts.push(String(block.text ?? ''))
+            }
+        }
+        if (options.footer) parts.push(`_${options.footer}_`)
+        return sock.sendMessage(
+            jid,
+            { text: parts.filter(Boolean).join('\n\n') || 'Code' },
+            { quoted: options.quoted, ...options.sendOptions }
+        )
+    }
+
     const rich = new AIRich(sock)
     if (options.title) rich.setTitle(options.title)
     if (options.footer) rich.setFooter(options.footer)
