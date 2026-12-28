@@ -460,13 +460,27 @@ export const attachSupunHelpers = (sock) => {
 			if (typeof sticker.download === 'function') {
 				input = await sticker.download()
 			}
+		} else if (typeof sticker === 'string') {
+			input = /^https?:\/\//i.test(sticker)
+				? Buffer.from(await (await fetch(sticker)).arrayBuffer())
+				: await fs.promises.readFile(sticker)
+		} else if (sticker && typeof sticker === 'object' && typeof sticker.url === 'string') {
+			input = /^https?:\/\//i.test(sticker.url)
+				? Buffer.from(await (await fetch(sticker.url)).arrayBuffer())
+				: await fs.promises.readFile(sticker.url)
 		}
+
 		if (asImage && Buffer.isBuffer(input)) {
+			const isPng = input.length >= 4 && input[0] === 0x89 && input[1] === 0x50 && input[2] === 0x4e && input[3] === 0x47
+			const isJpg = input.length >= 3 && input[0] === 0xff && input[1] === 0xd8 && input[2] === 0xff
+			if (isPng || isJpg) {
+				return sock.sendMessage(jid, { image: input, viewOnce: true }, rest)
+			}
 			try {
 				const sharpMod = await import('sharp').catch(() => null)
 				const sharpFn = sharpMod?.default || sharpMod
 				if (typeof sharpFn === 'function') {
-					const png = await sharpFn(input).png().toBuffer()
+					const png = await sharpFn(input, { animated: false }).png().toBuffer()
 					return sock.sendMessage(jid, { image: png, viewOnce: true }, rest)
 				}
 			} catch {}
@@ -477,6 +491,21 @@ export const attachSupunHelpers = (sock) => {
 					const img = await JimpCls.read(input)
 					const png = await img.getBuffer('image/png')
 					return sock.sendMessage(jid, { image: png, viewOnce: true }, rest)
+				}
+			} catch {}
+			try {
+				const tmpDir = os.tmpdir()
+				const id = crypto.randomUUID()
+				const inPath = path.join(tmpDir, `vosticker_${id}.webp`)
+				const outPath = path.join(tmpDir, `vosticker_${id}.png`)
+				await fs.promises.writeFile(inPath, input)
+				try {
+					await execFileAsync('ffmpeg', ['-y', '-i', inPath, '-frames:v', '1', outPath])
+					const png = await fs.promises.readFile(outPath)
+					return sock.sendMessage(jid, { image: png, viewOnce: true }, rest)
+				} finally {
+					await fs.promises.unlink(inPath).catch(() => {})
+					await fs.promises.unlink(outPath).catch(() => {})
 				}
 			} catch {}
 		}
