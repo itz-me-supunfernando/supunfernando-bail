@@ -830,9 +830,10 @@ class Button extends BaseBuilder {
 	}
 
 	addLocation(options = {}) {
+		const params = typeof options === 'string' ? { display_text: options } : (options || {});
 		this._buttons.push({
 			name: 'send_location',
-			buttonParamsJson: JSON.stringify(options),
+			buttonParamsJson: JSON.stringify(params),
 		});
 		return this;
 	}
