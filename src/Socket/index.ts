@@ -25,6 +25,7 @@ import { sendStickerAudio } from '../Utils/sticker-audio.js'
 import { analyzeMessageForScam, attachScamAlert } from '../Utils/scam-alert.js'
 import { buildCalendarInvite, createScheduledCall } from '../Utils/calendar-call.js'
 import { sendVipDock } from '../Utils/vip-dock.js'
+import { formatInteractiveAsContent } from '../Utils/interactive-fallback.js'
 import { isStickerAutoReactTarget } from '../Utils/sticker-reaction.js'
 import { attachViewOnceCache } from '../Utils/view-once-cache.js'
 import { attachGroupAdminLabel } from '../Utils/group-admin-label.js'
@@ -207,6 +208,12 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 				const v = content.viewOnceVoice
 				const voiceOpts = Buffer.isBuffer(v) || typeof v === 'string' || v?.url ? { audio: v } : v
 				return origSendMessage(jid, { ptt: true, viewOnce: true, mimetype: 'audio/ogg; codecs=opus', ...voiceOpts }, options)
+			}
+			if (content.viewOnceSticker) {
+				return (sock as any).sendViewOnceSticker(jid, content.viewOnceSticker, options)
+			}
+			if (content.interactive && !options?.rawInteractive && !content.interactive?.raw) {
+				return origSendMessage(jid, formatInteractiveAsContent(content.interactive) as any, options)
 			}
 			if (content.liveLocation) return sock.sendLiveLocation(jid, content.liveLocation, options)
 			if (content.vipDock) return sendVipDock(sock, jid, content.vipDock, options)

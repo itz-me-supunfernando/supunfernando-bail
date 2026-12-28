@@ -65,6 +65,7 @@ import {
 	shouldSendNewTcToken,
 	storeTcTokensFromIqResult
 } from '../Utils/tc-token-utils'
+import { formatInteractiveAsContent } from '../Utils/interactive-fallback.js'
 import {
 	areJidsSameUser,
 	type BinaryNode,
@@ -1561,6 +1562,27 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			}
 		})
 
+		if (!(options as any)?.rawInteractive) {
+			const allQuick = mappedButtons.every((b: any) => b.name === 'quick_reply')
+			if (allQuick && mappedButtons.length >= 2 && mappedButtons.length <= 12) {
+				const pollName = [opts.title, opts.subtitle, opts.text ?? opts.caption ?? 'Choose an option:', opts.footer].filter(Boolean).join('\n')
+				return (sock as any).sendMessage(
+					jid,
+					{ poll: { name: pollName, values: mappedButtons.map((b: any) => String(b.displayText || b.id || 'Option')), selectableCount: 1 } },
+					options
+				)
+			}
+			const content = formatInteractiveAsContent({
+				title: opts.title,
+				subtitle: opts.subtitle,
+				body: opts.text ?? opts.caption ?? '',
+				footer: opts.footer,
+				image: opts.image,
+				buttons: mappedButtons
+			})
+			return (sock as any).sendMessage(jid, content as AnyMessageContent, options)
+		}
+
 		const header: any = opts.title || opts.subtitle
 			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
 			: undefined
@@ -1652,6 +1674,17 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 				id: r.id ?? label
 			}
 		})
+
+		if (!(options as any)?.rawInteractive) {
+			const content = formatInteractiveAsContent({
+				title: opts.title,
+				subtitle: opts.subtitle,
+				body: opts.text ?? opts.caption ?? '',
+				footer: opts.footer,
+				buttons: mappedButtons
+			})
+			return (sock as any).sendMessage(jid, content as AnyMessageContent, options)
+		}
 
 		const header: any = opts.title || opts.subtitle
 			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
@@ -1752,6 +1785,17 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			})
 		}
 		buttons.push(...ctaButtons)
+
+		if (!(options as any)?.rawInteractive) {
+			const content = formatInteractiveAsContent({
+				title: opts.title,
+				subtitle: opts.subtitle,
+				body: opts.text ?? opts.subtitle ?? '',
+				footer: opts.footer,
+				buttons
+			})
+			return (sock as any).sendMessage(jid, content as AnyMessageContent, options)
+		}
 
 		const header: any = opts.title || opts.subtitle
 			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
@@ -1882,6 +1926,10 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			(sock as any).sendMessage(jid, { aiRich: { title, table: [headers, ...rows] } }, quoted ? { quoted } : {}),
 		sendList: (jid: string, titleOrOpts: any, itemsOrOpts?: any, quoted?: WAMessage) => {
 			if (titleOrOpts && typeof titleOrOpts === 'object' && Array.isArray(titleOrOpts.sections)) {
+				if (!itemsOrOpts?.rawInteractive) {
+					const content = formatInteractiveAsContent(titleOrOpts)
+					return (sock as any).sendMessage(jid, content as AnyMessageContent, itemsOrOpts || {})
+				}
 				const listContent = buildListMessageContent(titleOrOpts)
 				return (sock as any).sendMessage(jid, listContent, itemsOrOpts || {})
 			}

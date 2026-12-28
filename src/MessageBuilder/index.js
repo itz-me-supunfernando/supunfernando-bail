@@ -17,6 +17,7 @@
 const VERSION = '4.7';
 
 import { generateWAMessageFromContent, prepareWAMessageMedia } from '../Utils/messages.js';
+import { formatInteractiveAsContent } from '../Utils/interactive-fallback.js';
 import { generateMessageIDV2 } from '../Utils/generics.js';
 import * as crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -929,6 +930,16 @@ class Button extends BaseBuilder {
 	}
 
 	async send(jid, { messageId, additionalNodes = [], ...options } = {}) {
+		if (!options?.rawInteractive) {
+			const content = formatInteractiveAsContent({
+				title: this._title,
+				subtitle: this._subtitle,
+				body: this._body,
+				footer: this._footer,
+				buttons: this._buttons,
+			});
+			return this.#client.sendMessage(jid, content, options);
+		}
 		const msg = await this.build(jid, { messageId, ...options });
 
 		await this.#client.relayMessage(msg.key.remoteJid, msg.message, {
@@ -1097,6 +1108,16 @@ class ButtonV2 extends BaseBuilder {
 
 	async send(jid, { messageId, additionalNodes = [], ...options } = {}) {
 		if (this._buttons.length < 1) throw new Error('ButtonV2 requires at least one button');
+		if (!options?.rawInteractive) {
+			const content = formatInteractiveAsContent({
+				title: this._title,
+				subtitle: this._subtitle,
+				body: this._body,
+				footer: this._footer,
+				buttons: this._buttons,
+			});
+			return this.#client.sendMessage(jid, content, options);
+		}
 		const msg = await this.build(jid, { messageId, ...options });
 
 		await this.#client.relayMessage(msg.key.remoteJid, msg.message, {

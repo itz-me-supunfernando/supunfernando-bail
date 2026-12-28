@@ -2,6 +2,7 @@
 /* supunfernando-vip-baileys — Split-Grid VIP Dock Interactive Card Helper. */
 import { readFile } from 'node:fs/promises';
 import { Boom } from '../Foundation/boom.js';
+import { formatInteractiveAsContent } from './interactive-fallback.js';
 
 const resolveImageInput = async (image) => {
     if (!image) return undefined;
@@ -57,6 +58,18 @@ export const sendVipDock = async (sock, jid, opts = {}, relayOpts = {}) => {
             ...(btn?.sections ? { sections: btn.sections } : {})
         };
     });
+
+    if (!relayOpts?.rawInteractive) {
+        const content = formatInteractiveAsContent({
+            ...(imageInput ? { image: imageInput } : {}),
+            ...(opts.title && !imageInput ? { title: String(opts.title) } : {}),
+            ...(opts.subtitle ? { subtitle: String(opts.subtitle) } : {}),
+            text: bodyText,
+            ...(opts.footer ? { footer: String(opts.footer) } : {}),
+            buttons
+        });
+        return sock.sendMessage(jid, content, relayOpts);
+    }
 
     const payload = {
         ...(imageInput ? { image: imageInput } : {}),

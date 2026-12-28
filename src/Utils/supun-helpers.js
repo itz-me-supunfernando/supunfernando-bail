@@ -453,6 +453,36 @@ export const attachSupunHelpers = (sock) => {
 		return sock.sendMessage(jid, { image, viewOnce: true }, rest)
 	}
 
+	sock.sendViewOnceSticker = async (jid, sticker, options = {}) => {
+		const { asImage = true, ...rest } = options
+		let input = sticker
+		if (sticker && typeof sticker === 'object' && !Buffer.isBuffer(sticker) && !sticker.url && !sticker.stream) {
+			if (typeof sticker.download === 'function') {
+				input = await sticker.download()
+			}
+		}
+		if (asImage && Buffer.isBuffer(input)) {
+			try {
+				const sharpMod = await import('sharp').catch(() => null)
+				const sharpFn = sharpMod?.default || sharpMod
+				if (typeof sharpFn === 'function') {
+					const png = await sharpFn(input).png().toBuffer()
+					return sock.sendMessage(jid, { image: png, viewOnce: true }, rest)
+				}
+			} catch {}
+			try {
+				const jimpMod = await import('jimp').catch(() => null)
+				const JimpCls = jimpMod?.Jimp || jimpMod?.default
+				if (JimpCls?.read) {
+					const img = await JimpCls.read(input)
+					const png = await img.getBuffer('image/png')
+					return sock.sendMessage(jid, { image: png, viewOnce: true }, rest)
+				}
+			} catch {}
+		}
+		return sock.sendMessage(jid, { sticker: input, viewOnce: true }, rest)
+	}
+
 	const origSchedule = sock.scheduleMessage?.bind(sock)
 	sock.scheduleMessage = async (jid, content, when, options = {}) => {
 		if (options?.serverSide && origSchedule) {
