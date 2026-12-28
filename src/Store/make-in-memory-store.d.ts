@@ -49,6 +49,22 @@ export function makeInMemoryStore(config?: {}): {
         remoteJid: any;
         id: any;
     }) => Promise<any>;
+    getRecentMedia: (options?: {
+        chatId?: string;
+        types?: Array<'image' | 'video' | 'document' | 'audio' | 'sticker' | 'link'>;
+        limit?: number;
+    }) => Array<{
+        jid: string;
+        id?: string;
+        type: 'image' | 'video' | 'document' | 'audio' | 'sticker' | 'link';
+        timestamp: number;
+        caption?: string;
+        mimetype?: string;
+        fileName?: string;
+        url?: string;
+        links: string[];
+        message: any;
+    }>;
     toJSON: () => {
         chats: any;
         contacts: {};

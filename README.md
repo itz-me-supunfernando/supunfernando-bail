@@ -1281,6 +1281,23 @@ await sock.groupParticipantsUpdate(groupJid, ['9477xxxxxxx@s.whatsapp.net'], 'ad
 await sock.sendGroupHistoryBundle(groupJid, ['9477xxxxxxx@s.whatsapp.net'], recentGroupMessages)
 ```
 
+### 🖼️ Recent Chat Media Hub (`store.getRecentMedia`)
+
+```javascript
+// Get recent photos, videos, documents & links across all chats
+const recentAll = store.getRecentMedia({
+    types: ['image', 'video', 'link'],
+    limit: 30
+})
+
+// Or filter for a specific chat/group
+const chatMedia = store.getRecentMedia({
+    chatId: jid,
+    types: ['image', 'video', 'document'],
+    limit: 20
+})
+```
+
 ---
 
 ## 🌐 Community & Support

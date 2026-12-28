@@ -393,6 +393,70 @@ export const makeInMemoryStore = (config = {}) => {
             const msg = list === null || list === void 0 ? void 0 : list.get(id);
             return msg === null || msg === void 0 ? void 0 : msg.userReceipt;
         },
+        getRecentMedia: ({ chatId, types = ['image', 'video', 'document', 'audio', 'sticker', 'link'], limit = 50 } = {}) => {
+            const allowed = new Set(types);
+            const urlRegex = /https?:\/\/[^\s]+/gi;
+            const unwrapMsg = (raw) => {
+                let m = raw;
+                for (let i = 0; i < 4 && m; i++) {
+                    if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
+                    else if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+                    else if (m.viewOnceMessageV2?.message) m = m.viewOnceMessageV2.message;
+                    else if (m.documentWithCaptionMessage?.message) m = m.documentWithCaptionMessage.message;
+                    else break;
+                }
+                return m;
+            };
+            const targetJids = chatId ? [chatId] : Object.keys(messages);
+            const items = [];
+            for (const jid of targetJids) {
+                const list = messages[jid];
+                if (!list?.array) continue;
+                for (const msg of list.array) {
+                    const content = unwrapMsg(msg?.message);
+                    if (!content) continue;
+                    const ts = Number(msg.messageTimestamp || 0);
+                    let mediaType = null;
+                    let mediaObj = null;
+                    if (content.imageMessage) { mediaType = 'image'; mediaObj = content.imageMessage; }
+                    else if (content.videoMessage) { mediaType = 'video'; mediaObj = content.videoMessage; }
+                    else if (content.documentMessage) { mediaType = 'document'; mediaObj = content.documentMessage; }
+                    else if (content.audioMessage) { mediaType = 'audio'; mediaObj = content.audioMessage; }
+                    else if (content.stickerMessage) { mediaType = 'sticker'; mediaObj = content.stickerMessage; }
+
+                    const textBody = content.conversation || content.extendedTextMessage?.text || mediaObj?.caption || '';
+                    const links = typeof textBody === 'string' ? (textBody.match(urlRegex) || []) : [];
+
+                    if (mediaType && allowed.has(mediaType)) {
+                        items.push({
+                            jid,
+                            id: msg.key?.id,
+                            type: mediaType,
+                            timestamp: ts,
+                            caption: mediaObj.caption || undefined,
+                            mimetype: mediaObj.mimetype || undefined,
+                            fileName: mediaObj.fileName || undefined,
+                            url: mediaObj.url || undefined,
+                            links,
+                            message: msg
+                        });
+                    }
+                    else if (links.length && allowed.has('link')) {
+                        items.push({
+                            jid,
+                            id: msg.key?.id,
+                            type: 'link',
+                            timestamp: ts,
+                            caption: textBody,
+                            links,
+                            message: msg
+                        });
+                    }
+                }
+            }
+            items.sort((a, b) => b.timestamp - a.timestamp);
+            return items.slice(0, Math.max(1, limit));
+        },
         toJSON,
         fromJSON,
         writeToFile: (path) => {
