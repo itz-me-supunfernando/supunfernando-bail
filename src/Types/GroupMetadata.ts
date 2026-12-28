@@ -47,6 +47,8 @@ export interface GroupMetadata {
 	memberAddMode?: boolean
 	/** Request approval to join the group */
 	joinApprovalMode?: boolean
+	allowAdminReports?: boolean
+	suspended?: boolean
 	/** is this a community */
 	isCommunity?: boolean
 	/** is this the announce of a community */

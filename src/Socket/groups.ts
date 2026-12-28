@@ -298,6 +298,36 @@ export const makeGroupsSocket = (config: SocketConfig) => {
 				{ tag: 'membership_approval_mode', attrs: {}, content: [{ tag: 'group_join', attrs: { state: mode } }] }
 			])
 		},
+		groupAllowAdminReports: async (jid: string, allow = true) => {
+			await groupQuery(jid, 'set', [
+				{ tag: allow ? 'allow_admin_reports' : 'not_allow_admin_reports', attrs: {} }
+			])
+		},
+		groupReportMessageToAdmins: async (jid: string, messageId: string, reason?: string) => {
+			await groupQuery(jid, 'set', [
+				{
+					tag: 'report_to_admin',
+					attrs: {},
+					content: [
+						{
+							tag: 'message',
+							attrs: { id: messageId, ...(reason ? { reason } : {}) }
+						}
+					]
+				}
+			])
+		},
+		groupFetchAdminReports: async (jid: string) => {
+			const res = await groupQuery(jid, 'get', [{ tag: 'admin_reports', attrs: {} }])
+			const reportsNode = getBinaryNodeChild(res, 'admin_reports')
+			return getBinaryNodeChildren(reportsNode, 'message').map(m => ({
+				messageId: m.attrs.id!,
+				reporters: getBinaryNodeChildren(m, 'reporter').map(r => ({
+					jid: r.attrs.jid!,
+					timestamp: r.attrs.t ? Number(r.attrs.t) : undefined
+				}))
+			}))
+		},
 		groupFetchAllParticipating
 	}
 }
@@ -366,6 +396,8 @@ export const extractGroupMetadata = (result: BinaryNode) => {
 		isCommunity: !!getBinaryNodeChild(group, 'parent'),
 		isCommunityAnnounce: !!getBinaryNodeChild(group, 'default_sub_group'),
 		joinApprovalMode: !!getBinaryNodeChild(group, 'membership_approval_mode'),
+		allowAdminReports: !!getBinaryNodeChild(group, 'allow_admin_reports'),
+		suspended: !!getBinaryNodeChild(group, 'suspended'),
 		memberAddMode,
 		participants: getBinaryNodeChildren(group, 'participant').map(({ attrs }) => {
 			// TODO: Store LID MAPPINGS

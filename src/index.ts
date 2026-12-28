@@ -16,6 +16,16 @@ export * from './Utils/vip-dock.js'
 export { createAutoStatusHandler, markStatusSeen, resolveStatusParticipant, reactToStatus as reactToStatusWithVerification } from './Utils/status.js'
 export * from './Utils/cfc.js'
 export { AIRichBuilder } from './Foundation/ai-rich.js'
+export {
+	getViewOnceText,
+	parseButtonReply,
+	makeJsonFileScheduleStore,
+	useNyxAuthState,
+	exportSessionBackup,
+	importSessionBackup,
+	canRenderHtmlPreview,
+	renderHtmlPreview
+} from './Utils/nyx-helpers.js'
 export { getButtonReplyInfo, getListReplyInfo, getInteractiveResponse } from './Utils/interactive.js'
 export { checkNativeFlowButtons, NATIVE_FLOW_NAMES } from './Utils/native-flow.js'
 export * from './Types/index.js'
