@@ -148,7 +148,10 @@ const FLOWS_MAP: { [key: string]: boolean } = {
 	send_location: true,
 	call_permission_request: true,
 	wa_payment_transaction_details: true,
-	automated_greeting_message_view_catalog: true
+	automated_greeting_message_view_catalog: true,
+	form_message: true,
+	galaxy_message: true,
+	address_message: true
 }
 
 const DECISION_SOURCE_CONTENT = [
