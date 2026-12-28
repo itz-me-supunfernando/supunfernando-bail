@@ -189,28 +189,12 @@ export const makeNewsletterSocket = (config: SocketConfig) => {
 			}
 		},
 
-		newsletterMuteStatus: async (jid: string) => {
-			try {
-				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'get')
-			} catch {
-				try {
-					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.MUTE, XWAPaths.xwa2_newsletter_mute_v2, 'set')
-				} catch {
-					return await sock.chatModify({ mute: -1 }, jid)
-				}
-			}
+		newsletterHideStatus: (jid: string, hide = true) => {
+			return sock.muteStatus(jid, hide)
 		},
 
-		newsletterUnmuteStatus: async (jid: string) => {
-			try {
-				return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'get')
-			} catch {
-				try {
-					return await executeWMexQuery({ newsletter_id: jid }, QueryIds.UNMUTE, XWAPaths.xwa2_newsletter_unmute_v2, 'set')
-				} catch {
-					return await sock.chatModify({ mute: null }, jid)
-				}
-			}
+		newsletterUnhideStatus: (jid: string) => {
+			return sock.unmuteStatus(jid)
 		},
 
 		newsletterUpdateName: async (jid: string, name: string) => {

@@ -1186,11 +1186,11 @@ await sock.chatModify({ muteStatus: true }, '9477xxxxxxx@s.whatsapp.net')
 // Unmute a contact's status updates
 await sock.unmuteStatus('9477xxxxxxx@s.whatsapp.net')
 
-// 2. Mute / Unmute a Newsletter (Channel) & Newsletter Status
+// 2. Hide / Unhide a Newsletter (Channel) Status & Mute / Unmute Newsletter
+await sock.newsletterHideStatus('120363xxxxxxxx@newsletter')
+await sock.newsletterUnhideStatus('120363xxxxxxxx@newsletter')
 await sock.newsletterMute('120363xxxxxxxx@newsletter')
 await sock.newsletterUnmute('120363xxxxxxxx@newsletter')
-await sock.newsletterMuteStatus('120363xxxxxxxx@newsletter')
-await sock.newsletterUnmuteStatus('120363xxxxxxxx@newsletter')
 ```
 
 ### 📝 Interactive Forms (`interactive.form` & `a2ui_form`)

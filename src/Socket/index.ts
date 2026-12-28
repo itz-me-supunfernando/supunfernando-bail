@@ -410,8 +410,8 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 		wrapped.unmuteStatus = sock.unmuteStatus
 		wrapped.newsletterMute = sock.newsletterMute
 		wrapped.newsletterUnmute = sock.newsletterUnmute
-		wrapped.newsletterMuteStatus = sock.newsletterMuteStatus
-		wrapped.newsletterUnmuteStatus = sock.newsletterUnmuteStatus
+		wrapped.newsletterHideStatus = (sock as any).newsletterHideStatus
+		wrapped.newsletterUnhideStatus = (sock as any).newsletterUnhideStatus
 		wrapped.getAgents = sock.getAgents
 		wrapped.getChatAssignment = sock.getChatAssignment
 		wrapped.assignChat = sock.assignChat
