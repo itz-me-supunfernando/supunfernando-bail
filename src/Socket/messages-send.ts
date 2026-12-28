@@ -1509,8 +1509,89 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		return res
 	}
 
+	const sendButtons = async (
+		jid: string,
+		opts: {
+			title?: string
+			subtitle?: string
+			text?: string
+			caption?: string
+			footer?: string
+			image?: any
+			video?: any
+			document?: any
+			buttons?: Array<any>
+		},
+		options: MiscMessageGenerationOptions = {}
+	) => {
+		const buttons = Array.isArray(opts?.buttons) ? opts.buttons : []
+		if (!buttons.length) {
+			throw new Boom('sendButtons requires at least 1 button', { statusCode: 400 })
+		}
+
+		const mappedButtons = buttons.map(b => {
+			const label = b.text ?? b.displayText ?? b.buttonText ?? 'Button'
+			const type = b.type ?? b.name
+			if (type === 'url' || type === 'cta_url' || b.url) {
+				return {
+					name: 'cta_url',
+					displayText: label,
+					url: b.url,
+					merchantUrl: b.merchantUrl || b.url
+				}
+			}
+			if (type === 'copy' || type === 'cta_copy' || b.copy || b.copyCode) {
+				return {
+					name: 'cta_copy',
+					displayText: label,
+					copyCode: b.copyCode || b.copy
+				}
+			}
+			if (type === 'call' || type === 'cta_call' || b.phoneNumber) {
+				return {
+					name: 'cta_call',
+					displayText: label,
+					phoneNumber: b.phoneNumber
+				}
+			}
+			return {
+				name: 'quick_reply',
+				displayText: label,
+				id: b.id ?? b.buttonId ?? label
+			}
+		})
+
+		const header: any = opts.title || opts.subtitle
+			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
+			: undefined
+
+		const fullMsg = await generateWAMessage(
+			jid,
+			{
+				interactive: {
+					...(header ? { header } : {}),
+					body: opts.text ?? opts.caption ?? '',
+					...(opts.footer ? { footer: opts.footer } : {}),
+					buttons: mappedButtons
+				}
+			} as AnyMessageContent,
+			{
+				logger,
+				userJid: authState.creds.me!.id,
+				upload: waUploadToServer,
+				mediaCache: config.mediaCache,
+				options: config.options,
+				...options
+			}
+		)
+
+		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		return fullMsg
+	}
+
 	return {
 		...sock,
+		sendButtons,
 		groupParticipantsUpdate,
 		sendGroupHistoryBundle,
 		userDevicesCache,
