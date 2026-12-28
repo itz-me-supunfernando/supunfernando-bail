@@ -426,6 +426,7 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 		wrapped.sendAiActionMessage = sock.sendAiActionMessage
 		wrapped.sendMetaAiCode = sock.sendMetaAiCode
 		wrapped.sendButtons = (sock as any).sendButtons
+		wrapped.sendInteractiveRows = (sock as any).sendInteractiveRows
 		wrapped.sendBotFeedback = sock.sendBotFeedback
 		wrapped.parseBotFeedback = sock.parseBotFeedback
 		wrapped.enableAutoCallAnswer = sock.enableAutoCallAnswer

@@ -1589,9 +1589,98 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 		return fullMsg
 	}
 
+	const sendInteractiveRows = async (
+		jid: string,
+		opts: {
+			title?: string
+			subtitle?: string
+			text?: string
+			caption?: string
+			footer?: string
+			interactiveRows?: Array<any>
+			rows?: Array<any>
+		},
+		options: MiscMessageGenerationOptions = {}
+	) => {
+		const rawRows = Array.isArray(opts?.interactiveRows)
+			? opts.interactiveRows
+			: Array.isArray(opts?.rows)
+				? opts.rows
+				: []
+		if (!rawRows.length) {
+			throw new Boom('sendInteractiveRows requires at least 1 row', { statusCode: 400 })
+		}
+
+		const mappedButtons = rawRows.map(r => {
+			if (r.name && r.buttonParamsJson !== undefined) {
+				return {
+					name: r.name,
+					buttonParamsJson: typeof r.buttonParamsJson === 'string' ? r.buttonParamsJson : JSON.stringify(r.buttonParamsJson)
+				}
+			}
+			const label = r.displayText ?? r.text ?? r.title ?? 'Option'
+			const type = r.type ?? r.name
+			if (type === 'cta_url' || type === 'url' || r.url) {
+				return {
+					name: 'cta_url',
+					displayText: label,
+					url: r.url,
+					merchantUrl: r.merchantUrl || r.url
+				}
+			}
+			if (type === 'cta_copy' || type === 'copy' || r.couponCode || r.copyCode || r.copy) {
+				return {
+					name: 'cta_copy',
+					displayText: label,
+					copyCode: r.copyCode || r.couponCode || r.copy
+				}
+			}
+			if (type === 'cta_call' || type === 'call' || r.phoneNumber) {
+				return {
+					name: 'cta_call',
+					displayText: label,
+					phoneNumber: r.phoneNumber
+				}
+			}
+			return {
+				name: 'quick_reply',
+				displayText: label,
+				id: r.id ?? label
+			}
+		})
+
+		const header: any = opts.title || opts.subtitle
+			? { title: opts.title, subtitle: opts.subtitle, hasMediaAttachment: false }
+			: undefined
+
+		const fullMsg = await generateWAMessage(
+			jid,
+			{
+				interactive: {
+					...(header ? { header } : {}),
+					body: opts.text ?? opts.caption ?? '',
+					...(opts.footer ? { footer: opts.footer } : {}),
+					buttons: mappedButtons
+				}
+			} as AnyMessageContent,
+			{
+				logger,
+				userJid: authState.creds.me!.id,
+				upload: waUploadToServer,
+				mediaCache: config.mediaCache,
+				options: config.options,
+				...options
+			}
+		)
+
+		await relayMessage(jid, fullMsg.message!, { messageId: fullMsg.key.id! })
+		return fullMsg
+	}
+
 	return {
 		...sock,
 		sendButtons,
+		sendInteractiveRows,
 		groupParticipantsUpdate,
 		sendGroupHistoryBundle,
 		userDevicesCache,
