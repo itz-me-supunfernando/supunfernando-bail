@@ -9,7 +9,7 @@ import { getContentType, normalizeMessageContent } from '../Utils/messages.js'
 import { prepareModernMessageContent } from '../Utils/modern-messages.js'
 import { makeNewsletterStatusFetcher, makeNewsletterStatusUpdatesFetcher, makeNewsletterStatusReactionSender, makeNewsletterStatusRevokeSender, makeNewsletterStatusSender } from '../Utils/newsletter-status.js'
 import { bindVoiceRecognition } from '../Utils/voice-recognition.js'
-import { attachNyxHelpers } from '../Utils/nyx-helpers.js'
+import { attachSupunHelpers } from '../Utils/supun-helpers.js'
 import { setupConnectBanner } from '../Utils/connect-banner.js'
 import { makeCommunitiesSocket } from './communities.js'
 import { makePrivateRelay } from './spr.js'
@@ -445,7 +445,7 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 		finalSock = wrapped
 	}
 
-	attachNyxHelpers(finalSock)
+	attachSupunHelpers(finalSock)
 
 	let cmdEngine: any = null
 	const getEngine = () => {

@@ -5,7 +5,7 @@ export declare function makeJsonFileScheduleStore(filePath: string): {
 	load: () => Promise<any[]>;
 	save: (items: any[]) => Promise<void>;
 };
-export declare function useNyxAuthState(folder: string, options?: {
+export declare function useSupunAuthState(folder: string, options?: {
 	onRecover?: (info: { action: 'restored-from-backup' | 'quarantined'; file: string }) => void;
 }): Promise<any>;
 export declare function exportSessionBackup(folder: string, password?: string): Promise<Buffer>;
@@ -16,4 +16,4 @@ export declare function renderHtmlPreview(html: string, options?: {
 	scale?: number;
 	outputWidth?: number;
 }): Promise<Buffer>;
-export declare function attachNyxHelpers<T>(sock: T): T;
+export declare function attachSupunHelpers<T>(sock: T): T;

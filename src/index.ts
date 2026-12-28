@@ -20,12 +20,12 @@ export {
 	getViewOnceText,
 	parseButtonReply,
 	makeJsonFileScheduleStore,
-	useNyxAuthState,
+	useSupunAuthState,
 	exportSessionBackup,
 	importSessionBackup,
 	canRenderHtmlPreview,
 	renderHtmlPreview
-} from './Utils/nyx-helpers.js'
+} from './Utils/supun-helpers.js'
 export { getButtonReplyInfo, getListReplyInfo, getInteractiveResponse } from './Utils/interactive.js'
 export { checkNativeFlowButtons, NATIVE_FLOW_NAMES } from './Utils/native-flow.js'
 export * from './Types/index.js'

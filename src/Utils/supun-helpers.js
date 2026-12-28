@@ -85,9 +85,9 @@ export const makeJsonFileScheduleStore = (filePath) => {
 	}
 }
 
-export const useNyxAuthState = async (folder, { onRecover } = {}) => {
+export const useSupunAuthState = async (folder, { onRecover } = {}) => {
 	const abs = path.resolve(folder)
-	const backupDir = path.join(abs, '.nyx-bak')
+	const backupDir = path.join(abs, '.supun-bak')
 	await fs.promises.mkdir(backupDir, { recursive: true })
 
 	const files = await fs.promises.readdir(abs).catch(() => [])
@@ -132,7 +132,7 @@ export const exportSessionBackup = async (folder, password) => {
 		payload[name] = await fs.promises.readFile(path.join(abs, name), 'utf8')
 	}
 	const gz = gzipSync(Buffer.from(JSON.stringify(payload), 'utf8'))
-	if (!password) return Buffer.concat([Buffer.from('NYX0'), gz])
+	if (!password) return Buffer.concat([Buffer.from('SUP0'), gz])
 
 	const salt = crypto.randomBytes(16)
 	const iv = crypto.randomBytes(12)
@@ -140,16 +140,16 @@ export const exportSessionBackup = async (folder, password) => {
 	const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 	const enc = Buffer.concat([cipher.update(gz), cipher.final()])
 	const tag = cipher.getAuthTag()
-	return Buffer.concat([Buffer.from('NYX1'), salt, iv, tag, enc])
+	return Buffer.concat([Buffer.from('SUP1'), salt, iv, tag, enc])
 }
 
 export const importSessionBackup = async (backup, folder, password) => {
 	const buf = Buffer.isBuffer(backup) ? backup : Buffer.from(backup)
 	const magic = buf.subarray(0, 4).toString('utf8')
 	let gz
-	if (magic === 'NYX0') {
+	if (magic === 'SUP0') {
 		gz = buf.subarray(4)
-	} else if (magic === 'NYX1') {
+	} else if (magic === 'SUP1') {
 		if (!password) throw new Error('Password required for encrypted backup')
 		const salt = buf.subarray(4, 20)
 		const iv = buf.subarray(20, 32)
@@ -200,7 +200,7 @@ export const renderHtmlPreview = async (html, { quality = 'high', scale = 2, out
 		throw new Error('Headless browser (playwright/puppeteer) and ffmpeg are required for renderHtmlPreview')
 	}
 	let browser
-	const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nyx-html-'))
+	const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'supun-html-'))
 	const imgPath = path.join(tmpDir, 'frame.png')
 	const mp4Path = path.join(tmpDir, 'preview.mp4')
 	try {
@@ -230,7 +230,7 @@ export const renderHtmlPreview = async (html, { quality = 'high', scale = 2, out
 	}
 }
 
-export const attachNyxHelpers = (sock) => {
+export const attachSupunHelpers = (sock) => {
 	const scheduledJobs = new Map()
 	let scheduleStore = null
 	let sendQueue = Promise.resolve()
@@ -527,7 +527,7 @@ export const attachNyxHelpers = (sock) => {
 	sock.sendSlideshowSticker = async (jid, images = [], { ms = 600, pack = 'supunfernando-bail', author = 'Supun Fernando', audio } = {}) => {
 		const list = images.slice(0, 8)
 		if (list.length < 2) throw new Error('sendSlideshowSticker requires 2 to 8 images')
-		const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nyx-slide-'))
+		const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'supun-slide-'))
 		const outWebp = path.join(tmpDir, 'out.webp')
 		try {
 			const framePaths = []
