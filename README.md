@@ -1298,6 +1298,116 @@ const chatMedia = store.getRecentMedia({
 })
 ```
 
+### 🧩 Buttons, Bottom Sheet, Slides, AI Rich & Utilities
+
+```javascript
+import {
+    AIRichBuilder,
+    getViewOnceText,
+    parseButtonReply,
+    makeJsonFileScheduleStore,
+    useSupunAuthState,
+    exportSessionBackup,
+    importSessionBackup,
+    canRenderHtmlPreview,
+    renderHtmlPreview
+} from 'supunfernando-bail'
+
+// 1. Buttons, List & Bottom Sheet Menu
+await sock.sendButtons(jid, {
+    text: 'Choose an option',
+    footer: 'Fallback: type .menu',
+    buttons: [
+        { id: '.menu', title: 'Menu' },
+        { text: 'Website', url: 'https://supunofc.site' },
+        { text: 'Copy code', copy: '1234' }
+    ]
+})
+
+await sock.sendList(jid, {
+    text: 'Pick one',
+    buttonText: 'Open',
+    sections: [{ title: 'Main', rows: [{ id: '.ping', title: 'Ping' }] }]
+})
+
+await sock.sendBottomSheetMenu(jid, {
+    title: 'Menu',
+    buttonText: 'Open menu',
+    rows: [
+        { id: '.ping', title: 'Ping' },
+        { id: '.menu', title: 'Menu' },
+        { title: 'Website', url: 'https://supunofc.site' }
+    ]
+})
+
+// 2. AIRichBuilder, Rich Menu Tabs, Action Bar & Code Card
+await sock.sendRichMessage(jid, new AIRichBuilder()
+    .text('Results')
+    .table([['Name', 'Score'], ['Ada', 42]], { headers: null })
+    .suggest('.details Ada'))
+
+await sock.sendRichMenuTabs(jid, {
+    title: 'Menu',
+    subtitle: 'Choose a command',
+    tabs: [
+        { title: 'Info', options: ['.menu', '.ping'] },
+        { title: 'Fun', options: ['.quiz', '.streak'] }
+    ]
+})
+
+await sock.sendAiActionMessage(jid, 'Hello! Message with AI action bar.', { copyText: 'Copied!', groupFallback: true })
+await sock.sendMetaAiCode(jid, {
+    title: 'Supun AI',
+    blocks: [{ type: 'code', language: 'javascript', code: 'console.log("Hello")' }],
+    feedbackButtons: true
+})
+
+// 3. View-Once Text & Interactive Confirm / Waiters
+await sock.sendViewOnceText(jid, 'the code is 4821')
+const secret = getViewOnceText(msg)
+
+const { id } = await sock.askButtons(jid, { text: 'Sure?', buttons: [{ text: 'Yes', id: 'y' }, { text: 'No', id: 'n' }] }, { from: sender, timeout: 30000 })
+const ok = await sock.sendConfirm(jid, { text: 'Delete this file?', yes: 'Delete', no: 'Keep' }, { from: sender })
+const tap = parseButtonReply(msg)
+
+const reply = await sock.waitForReply(jid, sender, { timeout: 20000 })
+const btnTap = await sock.waitForButton(jid, sender)
+const react = await sock.waitForReaction(msg.key, { emoji: '👍', timeout: 8000 })
+
+// 4. Persistent Schedule Store & Group Admin Reports
+await sock.setScheduleStore(makeJsonFileScheduleStore('./scheduled.json'))
+const job = await sock.scheduleMessage(jid, { text: 'Good morning!' }, '10m')
+const waiting = sock.listScheduled(jid)
+await sock.cancelScheduled(job.id)
+
+await sock.groupAllowAdminReports(groupJid, true)
+await sock.groupReportMessageToAdmins(groupJid, msg.key.id)
+const reports = await sock.groupFetchAdminReports(groupJid)
+
+// 5. Slides, Live Ticker, Timed Message, Poll Game & Slideshow Sticker
+await sock.sendSlides(jid, [
+    { image: { url: 'https://example.com/1.jpg' }, title: 'Slide 1', caption: 'Caption', buttons: [{ text: 'Open', url: 'https://supunofc.site' }] }
+], { text: 'Gallery', footer: 'swipe →' })
+
+const ticker = await sock.sendLiveTicker(jid, async (i) => `Live update #${i}`, { intervalMs: 5000, rounds: 10 })
+const timed = await sock.sendTimedMessage(jid, { text: 'Auto deletes in 30s' }, 30)
+const { ranking } = await sock.sendPollGame(jid, [{ question: '2 + 2?', options: ['3', '4'], answer: 1 }], { seconds: 15 })
+await sock.sendSlideshowSticker(jid, [img1, img2], { ms: 600, pack: 'My pack', author: 'Supun' })
+
+// 6. Resilient Auth & Encrypted Session Backup
+const { state, saveCreds } = await useSupunAuthState('./session', { onRecover: (info) => console.log(info) })
+const backup = await exportSessionBackup('./session', 'my-password')
+await importSessionBackup(backup, './session', 'my-password')
+
+// 7. HTML Preview, Animations & Queued Bulk Sending
+await sock.sendHtmlPage(jid, '<h1>Hello</h1>', { quality: 'high' })
+await sock.animate(jid, ['Loading.', 'Loading..', 'Done!'], { interval: 1000 })
+await sock.typewriter(jid, 'Welcome...')
+await sock.countdown(jid, 5, { label: 'Starts in', doneText: '🚀 GO!' })
+await sock.sendQueued(jid, { text: 'Queued message' })
+await sock.sendBulk([jid1, jid2], { text: 'Announcement' }, { delay: 3000 })
+```
+
 ---
 
 ## 🌐 Community & Support
