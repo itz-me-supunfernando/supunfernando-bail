@@ -907,6 +907,32 @@ export const sendMetaAiResponse = async (sock, jid, text, options = {}) => {
     })
 }
 
+export const sendAiActionMessage = async (sock, jid, text, options = {}) => {
+    const isGroup = typeof jid === 'string' && jid.endsWith('@g.us')
+    if (isGroup && options.groupFallback) {
+        return sock.sendMessage(
+            jid,
+            {
+                interactive: {
+                    body: String(text || ''),
+                    ...(options.footer ? { footer: options.footer } : {}),
+                    nativeFlow: {
+                        buttons: [
+                            {
+                                name: 'cta_copy',
+                                displayText: options.copyLabel || '📋 Copy',
+                                copyCode: options.copyText || String(text || '')
+                            }
+                        ]
+                    }
+                }
+            },
+            { quoted: options.quoted, ...options.sendOptions }
+        )
+    }
+    return sendMetaAiResponse(sock, jid, text, options)
+}
+
 export const sendBotFeedback = async (sock, jid, messageKey, kind = 'like', text) => {
     const FeedbackKind = proto.BotFeedbackMessage.BotFeedbackKind
     const resolvedKind = typeof kind === 'number'

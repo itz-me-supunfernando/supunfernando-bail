@@ -29,7 +29,7 @@ import { attachViewOnceCache } from '../Utils/view-once-cache.js'
 import { attachGroupAdminLabel } from '../Utils/group-admin-label.js'
 import { attachChatLists } from '../Utils/chat-lists.js'
 import { attachBusinessAiAgent } from '../Utils/business-ai-agent.js'
-import { sendMetaAiResponse, sendBotFeedback, parseBotFeedback } from '../MessageBuilder/metaai.js'
+import { sendMetaAiResponse, sendAiActionMessage, sendBotFeedback, parseBotFeedback } from '../MessageBuilder/metaai.js'
 import { wrapSocket } from '../Foundation/antiban.js'
 import { createCommandEngine } from '../Foundation/command-engine.js'
 import { applyPerformanceMode } from '../Foundation/performance.js'
@@ -214,6 +214,7 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 	}
 	sock.sendVipDock = (jid: string, opts: any, relayOpts?: any) => sendVipDock(sock, jid, opts, relayOpts)
 	sock.sendMetaAiResponse = (jid: string, text: string, opts?: any) => sendMetaAiResponse(sock, jid, text, opts)
+	sock.sendAiActionMessage = (jid: string, text: string, opts?: any) => sendAiActionMessage(sock, jid, text, opts)
 	sock.sendBotFeedback = (jid: string, messageKey: any, kind?: any, text?: string) => sendBotFeedback(sock, jid, messageKey, kind, text)
 	sock.parseBotFeedback = parseBotFeedback
 	sock.sendLiveLocation = async (jid: string, loc: any = {}, options: any = {}) => {
@@ -421,6 +422,7 @@ const attachSupunEnhancements = (sock: any, newConfig: any, config: any = {}) =>
 		wrapped.setSilenceUnknownCallers = sock.setSilenceUnknownCallers
 		wrapped.sendVipDock = sock.sendVipDock
 		wrapped.sendMetaAiResponse = sock.sendMetaAiResponse
+		wrapped.sendAiActionMessage = sock.sendAiActionMessage
 		wrapped.sendBotFeedback = sock.sendBotFeedback
 		wrapped.parseBotFeedback = sock.parseBotFeedback
 		wrapped.enableAutoCallAnswer = sock.enableAutoCallAnswer

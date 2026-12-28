@@ -447,6 +447,19 @@ export declare function sendMetaAiResponse(sock: any, jid: string, text: string,
     sendOptions?: any;
 }): Promise<any>;
 
+export declare function sendAiActionMessage(sock: any, jid: string, text: string, options?: {
+    title?: string;
+    footer?: string;
+    botJid?: string;
+    suggestions?: any[];
+    copyText?: string;
+    copyLabel?: string;
+    groupFallback?: boolean;
+    quoted?: any;
+    forwardWrapper?: boolean;
+    sendOptions?: any;
+}): Promise<any>;
+
 export declare function sendBotFeedback(sock: any, jid: string, messageKey: any, kind?: string | number, text?: string): Promise<any>;
 
 export declare function parseBotFeedback(msg: any): {
