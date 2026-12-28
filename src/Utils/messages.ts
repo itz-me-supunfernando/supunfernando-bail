@@ -1272,7 +1272,7 @@ export const generateWAMessageContent = async (
 	if (hasProp(msg, 'buttons')) {
 		const buttonsMessage: proto.Message.IButtonsMessage = {
 			buttons: msg.buttons.map((button: any) => {
-				const buttonText = button.text || button.buttonText
+				const buttonText = button.text || button.buttonText || button.displayText
 				if (hasOptProp(button, 'sections')) {
 					return {
 						nativeFlowInfo: {

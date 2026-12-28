@@ -449,7 +449,23 @@ export const makePollQuizExtras = (sock, config = {}) => {
             }
             const footer = `${options.footer ? `${options.footer} · ` : ''}Página ${page + 1} de ${pages}`;
             const sent = buttons.length
-                ? await sock.sendMessage(jid, { text, footer, buttons, nativeFlowButtons: true }, { quoted })
+                ? await sock.sendMessage(
+                    jid,
+                    {
+                        interactive: {
+                            body: text,
+                            footer,
+                            nativeFlow: {
+                                buttons: buttons.map((b) => ({
+                                    name: 'quick_reply',
+                                    displayText: b.displayText,
+                                    id: b.id
+                                }))
+                            }
+                        }
+                    },
+                    { quoted }
+                )
                 : await sock.sendMessage(jid, { text, footer }, { quoted });
             if (last) {
                 void disableButtons(last).catch(() => undefined);
