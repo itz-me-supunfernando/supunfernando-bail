@@ -30,6 +30,7 @@
   <img src="https://img.shields.io/badge/module-ESM-303846?style=flat-square" />
   <img src="https://img.shields.io/badge/dependencies-0%20runtime-7c3aed?style=flat-square" />
   <img src="https://img.shields.io/badge/maintained%20by-Mr.%20Supun%20Fernando-black?style=flat-square" />
+  <img src="https://img.shields.io/badge/base-udmodz-0ea5e9?style=flat-square" />
 </p>
 
 **Next-generation, zero-runtime-dependency, all-in-one WhatsApp Multi-Device automation engine — no browser required for core messaging.**  
