@@ -1,6 +1,6 @@
 /* supunfernando-baileys — Maintained by Mr. Supun Fernando (https://supunofc.site). */
 /**
- * @dnuzi/baileys – Performance Utilities
+ * supunfernando-bail – Performance Utilities
  *
  * Provides:
  *  - performanceModeDefaults   → cache & pipeline tunables per mode
