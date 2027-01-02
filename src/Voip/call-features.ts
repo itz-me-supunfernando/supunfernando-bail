@@ -379,60 +379,6 @@ export function entersState(target, status, timeoutMs = 30_000) {
 }
 
 /**
- * Create a lightweight VideoResource descriptor for createVideoPlayer().
- */
-export function createVideoResource(source, { width = 640, height = 360, fps = 15, streamType = 'auto' } = {}) {
-    if (!source) {
-        throw new TypeError('createVideoResource requires a media path, URL, Buffer, or Readable stream');
-    }
-    return { source, width, height, fps, streamType };
-}
-
-/**
- * EventEmitter-based VideoPlayer for VoIP video streams.
- */
-export class VipVideoPlayer extends EventEmitter {
-    constructor() {
-        super();
-        this.status = 'idle';
-        this.resource = null;
-    }
-
-    _setStatus(next) {
-        const prev = this.status;
-        if (prev === next) return;
-        this.status = next;
-        this.emit('stateChange', { status: prev }, { status: next });
-    }
-
-    play(resource) {
-        this.resource = typeof resource === 'string' ? createVideoResource(resource) : resource;
-        this._setStatus('playing');
-        this.emit('play', this.resource);
-        return this.resource;
-    }
-
-    pause() {
-        if (this.status === 'playing') {
-            this._setStatus('paused');
-        }
-    }
-
-    unpause() {
-        if (this.status === 'paused') {
-            this._setStatus('playing');
-        }
-    }
-
-    stop() {
-        this.resource = null;
-        this._setStatus('idle');
-    }
-}
-
-export const createVideoPlayer = () => new VipVideoPlayer();
-
-/**
  * Call-link waiting room & video control helpers.
  */
 export const admitCallParticipant = (voip, callId, jid) =>
