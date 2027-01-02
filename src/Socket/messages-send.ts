@@ -2455,6 +2455,30 @@ export const makeMessagesSocket = (config) => {
         createCarousel: () => new Carousel(sockWithSend),
         sendClassicButtons: (jid, content, options = {}) => sendClassicButtons(sockWithSend, jid, content, options),
         sendClassicList: (jid, content, options = {}) => sendClassicList(sockWithSend, jid, content, options),
+        MessageWithLink: async (jid, card = {}, options = {}) => {
+            if (!card || typeof card !== 'object') {
+                throw new Boom('MessageWithLink requires a content object', { statusCode: 400 });
+            }
+            const btn = card.button || {};
+            const buttonText = btn.text ?? btn.displayText ?? btn.title ?? 'Open link';
+            const url = btn.url ?? btn.link?.url;
+            const merchantUrl = btn.merchantUrl ?? btn.merchant_url;
+            const nativeBtn = {
+                name: 'open_webview',
+                buttonParamsJson: JSON.stringify({
+                    title: buttonText,
+                    display_text: buttonText,
+                    link: btn.link ?? (url ? { url } : {}),
+                    ...(url ? { url } : {}),
+                    ...(merchantUrl != null ? { merchant_url: merchantUrl } : {})
+                })
+            };
+            const { button: _ignoredButton, ...rest } = card;
+            return sockWithSend.sendMessage(jid, {
+                ...rest,
+                interactiveButtons: Array.isArray(card.buttons) && card.buttons.length > 0 ? card.buttons : [nativeBtn]
+            }, options);
+        },
         sendAIRich: async (jid, data, options = {}) => {
             return sockWithSend.sendMessage(jid, { aiRich: data }, options);
         },
