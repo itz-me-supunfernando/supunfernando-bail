@@ -10,6 +10,7 @@
  */
 import { Boom } from '../Core/errors.js';
 import { proto } from '../../WAProto/index.js';
+import { buildFormNativeFlow, parseFormAnswers, FORM_NATIVE_FLOW } from './form-message.js';
 import { getNativeFlowNameByButtonName } from './native-flow.js';
 
 const MIXED_NATIVE_FLOW = 'mixed';
@@ -237,8 +238,8 @@ const buildInteractiveHeader = async (header = {}, prepareMedia) => {
 };
 
 export const buildInteractiveMessage = async (options, prepareMedia, logger) => {
-    if (!!options.nativeFlow === !!options.carousel) {
-        throw new Boom('Set exactly one of interactive.nativeFlow or interactive.carousel', { statusCode: 400 });
+    if ([options.nativeFlow, options.form, options.carousel].filter(Boolean).length !== 1) {
+        throw new Boom('Set exactly one of interactive.nativeFlow, interactive.form or interactive.carousel', { statusCode: 400 });
     }
     const message = {};
     if (options.header) {
@@ -262,6 +263,9 @@ export const buildInteractiveMessage = async (options, prepareMedia, logger) => 
                     : undefined,
             messageVersion: options.nativeFlow.messageVersion ?? 1
         };
+    }
+    else if (options.form) {
+        message.nativeFlowMessage = buildFormNativeFlow(options.form);
     }
     else if (options.carousel) {
         const { cards } = options.carousel;
@@ -288,6 +292,48 @@ export const buildInteractiveMessage = async (options, prepareMedia, logger) => 
         };
     }
     return message;
+};
+
+export const buildInteractiveContent = async (options, prepareMedia, logger) => {
+    const interactiveMessage = await buildInteractiveMessage(options, prepareMedia, logger);
+    const format = options.nativeFlow?.copyButtonFormat ?? 'auto';
+    const buttons = interactiveMessage?.nativeFlowMessage?.buttons ?? [];
+    const hasCopy = buttons.some(b => b?.name === 'cta_copy');
+    if (options.nativeFlow && hasCopy) {
+        if (format === 'offer') {
+            const copyBtn = buttons.find(b => b?.name === 'cta_copy');
+            if (buttons.length === 1 && !interactiveMessage.nativeFlowMessage?.messageParamsJson) {
+                try {
+                    const parsed = JSON.parse(copyBtn.buttonParamsJson || '{}');
+                    return {
+                        interactiveMessage: {
+                            ...interactiveMessage,
+                            nativeFlowMessage: {
+                                buttons: [{ name: 'cta_copy', buttonParamsJson: copyBtn.buttonParamsJson }],
+                                messageParamsJson: JSON.stringify({
+                                    limited_time_offer: {
+                                        text: parsed.display_text || 'Offer',
+                                        url: '',
+                                        copy_code: parsed.copy_code || '',
+                                        expiration_time: 0
+                                    }
+                                }),
+                                messageVersion: 1
+                            }
+                        }
+                    };
+                }
+                catch {
+                    // fall through
+                }
+            }
+            logger?.warn?.('copyButtonFormat "offer" applies only to a text-only cta_copy message without custom messageParamsJson');
+        }
+        else if (format === 'wrapped') {
+            return { documentWithCaptionMessage: { message: { interactiveMessage } } };
+        }
+    }
+    return { interactiveMessage };
 };
 
 const buildHeaderMedia = async (header, prepareMedia) => {
@@ -335,6 +381,48 @@ export const buildButtonsMessage = async (options, prepareMedia) => {
         message.headerType = proto.Message.ButtonsMessage.HeaderType.TEXT;
     }
     return message;
+};
+
+export const buildInteractiveContent = async (options, prepareMedia, logger) => {
+    const interactiveMessage = await buildInteractiveMessage(options, prepareMedia, logger);
+    const format = options.nativeFlow?.copyButtonFormat ?? 'auto';
+    const buttons = interactiveMessage?.nativeFlowMessage?.buttons ?? [];
+    const hasCopy = buttons.some(b => b?.name === 'cta_copy');
+    if (options.nativeFlow && hasCopy) {
+        if (format === 'offer') {
+            const copyBtn = buttons.find(b => b?.name === 'cta_copy');
+            if (buttons.length === 1 && !interactiveMessage.nativeFlowMessage?.messageParamsJson) {
+                try {
+                    const parsed = JSON.parse(copyBtn.buttonParamsJson || '{}');
+                    return {
+                        interactiveMessage: {
+                            ...interactiveMessage,
+                            nativeFlowMessage: {
+                                buttons: [{ name: 'cta_copy', buttonParamsJson: copyBtn.buttonParamsJson }],
+                                messageParamsJson: JSON.stringify({
+                                    limited_time_offer: {
+                                        text: parsed.display_text || 'Offer',
+                                        url: '',
+                                        copy_code: parsed.copy_code || '',
+                                        expiration_time: 0
+                                    }
+                                }),
+                                messageVersion: 1
+                            }
+                        }
+                    };
+                }
+                catch {
+                    // fall through
+                }
+            }
+            logger?.warn?.('copyButtonFormat "offer" applies only to a text-only cta_copy message without custom messageParamsJson');
+        }
+        else if (format === 'wrapped') {
+            return { documentWithCaptionMessage: { message: { interactiveMessage } } };
+        }
+    }
+    return { interactiveMessage };
 };
 
 export const buildTemplateMessage = async (options, prepareMedia) => {
@@ -584,6 +672,7 @@ export const getInteractiveResponse = message => {
             paramsJson: flow?.paramsJson ?? undefined,
             params,
             id,
+            ...(flow?.name === FORM_NATIVE_FLOW ? { answers: parseFormAnswers(params) } : {}),
             text: res.body?.text ?? '',
             ...quoted(res.contextInfo)
         };

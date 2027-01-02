@@ -24,7 +24,7 @@ import { buildMusicMessage, normalizeStickers } from './status-stickers.js';
 import { buildSocialPreview } from './link-preview-metadata.js';
 import { buildPaymentReminder, buildSplitPayment, buildSplitPaymentUpdate } from './payment-messages.js';
 import { NATIVE_FLOW_BUTTON_LIMIT, WEB_SUPPORTED_INTERACTIVE_FLOWS, getNativeFlowNameByButtonName } from './native-flow.js';
-import { buildButtonsMessage, buildInteractiveMessage, buildListMessage, buildNativeFlowButton, buildNativeFlowResponse, buildTemplateMessage } from './interactive.js';
+import { buildButtonsMessage, buildInteractiveContent, buildInteractiveMessage, buildListMessage, buildNativeFlowButton, buildNativeFlowResponse, buildTemplateMessage } from './interactive.js';
 import { buildButtonLocationInteractive, makeStickerPack } from './vip-helpers.js';
 
 const trimEmptyValues = (object) => {
@@ -1489,7 +1489,7 @@ export const generateWAMessageContent = async (message, options) => {
     const prepareInteractiveMedia = media => prepareWAMessageMedia(media, options);
 
     if (hasNonNullishProperty(message, 'interactive')) {
-        m.interactiveMessage = await buildInteractiveMessage(message.interactive, prepareInteractiveMedia, options.logger);
+        Object.assign(m, await buildInteractiveContent(message.interactive, prepareInteractiveMedia, options.logger));
     }
     else if (hasNonNullishProperty(message, 'replyButtons')) {
         m.buttonsMessage = await buildButtonsMessage(message.replyButtons, prepareInteractiveMedia);

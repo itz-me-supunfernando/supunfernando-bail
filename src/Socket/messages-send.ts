@@ -22,7 +22,7 @@ import { buildStatusReaction, buildStatusReceiptTargets, STATUS_BROADCAST_JID, s
 import { buildStickerReactionMessage, clampStickerReactionCount } from '../Utils/sticker-reaction.js';
 import { commitSenderKeyDelivery, pickSenderKeyRecipients, senderKeyResetSummary } from '../Utils/sender-key-memory.js';
 import { describeUnusableGroupMetadata, isUsableGroupMetadata } from '../Utils/group-metadata-cache.js';
-import { getUrlInfo } from '../Utils/link-preview.js';
+import { buildLinkPreview, extractUrlFromText, getUrlInfo } from '../Utils/link-preview.js';
 import { makeKeyedMutex, makeMutex } from '../Utils/make-mutex.js';
 import { getMessageReportingToken, shouldIncludeReportingToken } from '../Utils/reporting-utils.js';
 import { buildMergedTcTokenIndexWrite, isTcTokenExpired, resolveIssuanceJid, resolveTcTokenJid, shouldSendNewTcToken, storeTcTokensFromIqResult } from '../Utils/tc-token-utils.js';
@@ -2612,7 +2612,73 @@ export const makeMessagesSocket = (config) => {
         setPatchMessageBeforeSending: (fn) => {
             currentPatchMessageBeforeSending = fn;
         },
-        sendHTML: (...args) => sockWithSend.sendHtml(...args)
+        sendHTML: (...args) => sockWithSend.sendHtml(...args),
+        sendLinkPreview: async (jid, input, options = {}) => {
+            const data = typeof input === 'string' ? { text: input } : { ...(input || {}) };
+            const {
+                text: rawText,
+                url: rawUrl,
+                title,
+                description,
+                thumbnail,
+                favicon,
+                canonicalUrl,
+                previewType,
+                thumbnailSize,
+                highQuality,
+                strict = false,
+                timeout,
+                headers,
+                linkPreviewMetadata,
+                ...content
+            } = data;
+            const url = rawUrl ?? (rawText ? extractUrlFromText(rawText) : undefined);
+            if (!url) {
+                throw new Boom('sendLinkPreview needs a url (or a text that contains one)', { statusCode: 400 });
+            }
+            let text = rawText ?? url;
+            if (!text.includes(url)) {
+                text = `${text}\n${url}`;
+            }
+            const resolveTarget = sock.resolveJid ? sock.resolveJid : (value) => value;
+            const targetJid = resolveTarget(jid);
+            const newsletter = isJidNewsletter(targetJid);
+            let linkPreview;
+            try {
+                linkPreview = await buildLinkPreview(url, {
+                    title,
+                    description,
+                    thumbnail,
+                    favicon,
+                    canonicalUrl,
+                    previewType,
+                    thumbnailSize,
+                    highQuality,
+                    linkPreviewMetadata,
+                    matchedText: url
+                }, {
+                    timeout,
+                    headers: headers ?? config.options?.headers,
+                    upload: config.generateHighQualityLinkPreview !== false || highQuality ? waUploadToServer : undefined,
+                    logger,
+                    newsletter
+                });
+            }
+            catch (error) {
+                if (strict) {
+                    throw error;
+                }
+                logger?.warn?.({ err: error?.message, url }, 'link preview failed, sending plain text');
+            }
+            if (!linkPreview && strict) {
+                throw new Boom('No preview data found for this url', { statusCode: 422 });
+            }
+            return sockWithSend.sendMessage(targetJid, {
+                ...content,
+                text,
+                ...(linkPreview ? { linkPreview } : {})
+            }, options);
+        }
     };
     return sockWithSend;
 };
