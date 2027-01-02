@@ -336,3 +336,261 @@ export const reactToCall = (voip, callId, emoji) =>
 
 export const setCallScreenShare = (voip, callId, enabled = true) =>
     (voip?.coordinator || voip)?.setScreenShare?.(callId, enabled);
+
+/**
+ * Wait for a call or media player to reach a target status.
+ */
+export function entersState(target, status, timeoutMs = 30_000) {
+    if (!target) {
+        return Promise.reject(new TypeError('entersState requires a target with status/stateChange'));
+    }
+    const currentStatus = target.status ?? target.state?.status;
+    if (currentStatus === status) {
+        return Promise.resolve(target);
+    }
+    return new Promise((resolve, reject) => {
+        let timer;
+        const cleanup = () => {
+            if (timer) clearTimeout(timer);
+            target.off?.('stateChange', onStateChange);
+            target.off?.('error', onError);
+        };
+        const onStateChange = (...args) => {
+            const next = args.length >= 2 ? args[1] : args[0];
+            const nextStatus = typeof next === 'string' ? next : (next?.status ?? target.status);
+            if (nextStatus === status) {
+                cleanup();
+                resolve(target);
+            }
+        };
+        const onError = (err) => {
+            cleanup();
+            reject(err);
+        };
+        if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+            timer = setTimeout(() => {
+                cleanup();
+                reject(new Error(`Timed out after ${timeoutMs}ms waiting for state "${status}"`));
+            }, timeoutMs);
+        }
+        target.on?.('stateChange', onStateChange);
+        target.once?.('error', onError);
+    });
+}
+
+/**
+ * Create a lightweight VideoResource descriptor for createVideoPlayer().
+ */
+export function createVideoResource(source, { width = 640, height = 360, fps = 15, streamType = 'auto' } = {}) {
+    if (!source) {
+        throw new TypeError('createVideoResource requires a media path, URL, Buffer, or Readable stream');
+    }
+    return { source, width, height, fps, streamType };
+}
+
+/**
+ * EventEmitter-based VideoPlayer for VoIP video streams.
+ */
+export class VipVideoPlayer extends EventEmitter {
+    constructor() {
+        super();
+        this.status = 'idle';
+        this.resource = null;
+    }
+
+    _setStatus(next) {
+        const prev = this.status;
+        if (prev === next) return;
+        this.status = next;
+        this.emit('stateChange', { status: prev }, { status: next });
+    }
+
+    play(resource) {
+        this.resource = typeof resource === 'string' ? createVideoResource(resource) : resource;
+        this._setStatus('playing');
+        this.emit('play', this.resource);
+        return this.resource;
+    }
+
+    pause() {
+        if (this.status === 'playing') {
+            this._setStatus('paused');
+        }
+    }
+
+    unpause() {
+        if (this.status === 'paused') {
+            this._setStatus('playing');
+        }
+    }
+
+    stop() {
+        this.resource = null;
+        this._setStatus('idle');
+    }
+}
+
+export const createVideoPlayer = () => new VipVideoPlayer();
+
+/**
+ * Call-link waiting room & video control helpers.
+ */
+export const admitCallParticipant = (voip, callId, jid) =>
+    (voip?.coordinator || voip)?.admitParticipant?.(callId, jid)
+    ?? (voip?.coordinator || voip)?.admit?.(callId, jid);
+
+export const denyCallParticipant = (voip, callId, jid) =>
+    (voip?.coordinator || voip)?.denyParticipant?.(callId, jid)
+    ?? (voip?.coordinator || voip)?.deny?.(callId, jid);
+
+export const setCallApprovalRequired = (voip, callId, required = true) =>
+    (voip?.coordinator || voip)?.setApprovalRequired?.(callId, !!required);
+
+export const requestCallKeyframe = (voip, callId, userJid) =>
+    (voip?.coordinator || voip)?.requestKeyFrame?.(callId, userJid)
+    ?? (voip?.coordinator || voip)?.requestKeyframe?.(callId, userJid);
+
+export const setCallVideoOrientation = (voip, callId, quarterTurns = 0) =>
+    (voip?.coordinator || voip)?.setVideoOrientation?.(callId, Number(quarterTurns) || 0);
+
+/**
+ * Browser WebRTC DataChannel dialer factory for VoIP media relays.
+ */
+export function createBrowserDatachannelDialer({ iceServers = [{ urls: 'stun:stun.l.google.com:19302' }], label = 'whatsapp-voip' } = {}) {
+    return async ({ offerSdp, onMessage, onOpen, onClose } = {}) => {
+        const PeerConnection = globalThis.RTCPeerConnection;
+        if (typeof PeerConnection !== 'function') {
+            throw new Error('createBrowserDatachannelDialer requires a browser RTCPeerConnection environment');
+        }
+        const pc = new PeerConnection({ iceServers });
+        const dc = pc.createDataChannel(label, { ordered: false, maxRetransmits: 0 });
+        if (onOpen) dc.addEventListener('open', onOpen);
+        if (onClose) dc.addEventListener('close', onClose);
+        if (onMessage) dc.addEventListener('message', (ev) => onMessage(ev.data));
+        if (offerSdp) {
+            await pc.setRemoteDescription({ type: 'offer', sdp: offerSdp });
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+        }
+        return {
+            pc,
+            dc,
+            send: (data) => dc.readyState === 'open' && dc.send(data),
+            close: () => {
+                try { dc.close(); } catch {}
+                try { pc.close(); } catch {}
+            }
+        };
+    };
+}
+
+/**
+ * Manage WhatsApp call signalling on a Baileys socket (incoming tracking, autoReject, call links,
+ * endedElsewhere / groupCallNotice events, and optional VoIP audio adapter delegation).
+ */
+export function createCallManager(sock, options = {}) {
+    if (!sock?.ev?.on) {
+        throw new TypeError('createCallManager: a Baileys socket with sock.ev is required');
+    }
+    const {
+        autoReject = false,
+        onIncoming,
+        onEnded,
+        onEndedElsewhere,
+        onGroupCallNotice,
+        voip
+    } = options;
+    const emitter = new EventEmitter();
+    const active = new Map();
+
+    const reject = async (call) => {
+        const id = call?.id ?? call?.callId;
+        const from = call?.from ?? call?.chatId;
+        if (typeof sock.rejectCall === 'function' && id && from) {
+            await sock.rejectCall(id, from);
+        }
+        if (id) active.delete(id);
+    };
+
+    const handler = async (calls) => {
+        for (const call of Array.isArray(calls) ? calls : [calls]) {
+            if (!call) continue;
+            const id = call.id ?? call.callId;
+            if (call.status === 'offer' || call.status === 'ringing' || !call.status) {
+                if (id) active.set(id, { ...call, startedAt: Date.now() });
+                onIncoming?.(call);
+                emitter.emit('incoming', call);
+                if (autoReject) {
+                    await reject(call).catch((err) => emitter.emit('error', err));
+                }
+            } else if (call.status === 'accept' || call.status === 'reject_elsewhere') {
+                if (id) active.delete(id);
+                const outcome = call.status === 'accept' ? 'accepted' : 'rejected';
+                onEndedElsewhere?.(id, outcome, call);
+                emitter.emit('endedElsewhere', id, outcome, call);
+            } else if (['terminate', 'timeout', 'reject'].includes(call.status)) {
+                if (id) active.delete(id);
+                onEnded?.(call);
+                emitter.emit('ended', call);
+            }
+        }
+    };
+
+    const cbCallListener = (node) => {
+        const notice = node?.content?.find?.((c) => c?.tag === 'group_call_notice' || c?.tag === 'call_notice');
+        if (notice) {
+            const payload = { tag: notice.tag, attrs: notice.attrs || {}, from: node?.attrs?.from };
+            onGroupCallNotice?.(payload);
+            emitter.emit('groupCallNotice', payload);
+        }
+    };
+
+    sock.ev.on('call', handler);
+    sock.ws?.on?.('CB:call', cbCallListener);
+
+    return {
+        on: (event, fn) => emitter.on(event, fn),
+        once: (event, fn) => emitter.once(event, fn),
+        off: (event, fn) => emitter.off(event, fn),
+        activeCalls: () => [...active.values()],
+        reject,
+        async createCallLink(media = 'audio', event = {}, timeoutMs) {
+            if (typeof sock.createCallLink === 'function') {
+                return sock.createCallLink(media === 'video' ? 'video' : 'voice', event, timeoutMs);
+            }
+            const prefix = media === 'video' ? 'https://call.whatsapp.com/video/' : 'https://call.whatsapp.com/voice/';
+            return { media, url: prefix };
+        },
+        async sendCallLink(jid, { video = false, text } = {}) {
+            let url = video ? 'https://call.whatsapp.com/video/' : 'https://call.whatsapp.com/voice/';
+            if (typeof sock.createCallLink === 'function') {
+                try {
+                    const token = await sock.createCallLink(video ? 'video' : 'voice', {}, 15000);
+                    if (token) {
+                        url = String(token).startsWith('http') ? String(token) : `${url}${token}`;
+                    }
+                } catch {}
+            }
+            return sock.sendMessage(jid, { text: text ? `${text}\n${url}` : url });
+        },
+        async playAudio(call, source) {
+            if (!voip || typeof voip.play !== 'function') {
+                throw new Error('playAudio needs a VoIP adapter: pass { voip } to createCallManager');
+            }
+            return voip.play(call, source);
+        },
+        async stopAudio(call) {
+            if (voip && typeof voip.stop === 'function') {
+                return voip.stop(call);
+            }
+        },
+        dispose() {
+            sock.ev.off?.('call', handler);
+            sock.ws?.off?.('CB:call', cbCallListener);
+            emitter.removeAllListeners();
+            active.clear();
+        }
+    };
+}
+
+export const attachCallSupport = (sock, options) => createCallManager(sock, options);

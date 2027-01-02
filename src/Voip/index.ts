@@ -419,6 +419,34 @@ class VoipCall extends EventEmitter {
     get isRecording() {
         return this.callId ? isRecording(this.callId) : false;
     }
+    admit(jid) {
+        return this.callId
+            ? (__classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.admitParticipant?.(this.callId, jid)
+                ?? __classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.admit?.(this.callId, jid))
+            : undefined;
+    }
+    deny(jid) {
+        return this.callId
+            ? (__classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.denyParticipant?.(this.callId, jid)
+                ?? __classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.deny?.(this.callId, jid))
+            : undefined;
+    }
+    setApprovalRequired(enabled = true) {
+        return this.callId
+            ? __classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.setApprovalRequired?.(this.callId, !!enabled)
+            : undefined;
+    }
+    requestKeyframe(userJid) {
+        return this.callId
+            ? (__classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.requestKeyFrame?.(this.callId, userJid)
+                ?? __classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.requestKeyframe?.(this.callId, userJid))
+            : undefined;
+    }
+    setVideoOrientation(quarterTurns = 0) {
+        return this.callId
+            ? __classPrivateFieldGet(this, _VoipCall_coordinator, "f")?.setVideoOrientation?.(this.callId, Number(quarterTurns) || 0)
+            : undefined;
+    }
     async end() {
         return this.hangup();
     }
