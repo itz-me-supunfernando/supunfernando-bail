@@ -27,6 +27,7 @@ const VERSION = '4.7';
 
 import { generateWAMessageFromContent, prepareWAMessageMedia } from '../Utils/messages.js';
 import { generateMessageIDV2 } from '../Utils/generics.js';
+import { normalizeNativeButton } from '../Utils/classic-buttons.js';
 import * as crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { loadFfmpeg, loadSharp } from '../Utils/optional-media.js';
@@ -1196,8 +1197,10 @@ class Carousel extends BaseBuilder {
 		const baseIndex = this._cards.length;
 
 		for (const [index, c] of cards.entries()) {
-			if (!c?.header?.hasMediaAttachment) {
-				throw new Error(`Card [${baseIndex + index}] must include an image or video in header`);
+			const hasRawHeader = !!c?.header?.hasMediaAttachment;
+			const hasSimpleMedia = !!(c?.image || c?.video || c?.imageMessage || c?.videoMessage || c?.buttons || c?.nativeFlow || c?.title || c?.body || c?.caption || c?.text);
+			if (!hasRawHeader && !hasSimpleMedia) {
+				throw new Error(`Card [${baseIndex + index}] must include an image, video, or card content`);
 			}
 		}
 
@@ -1205,7 +1208,43 @@ class Carousel extends BaseBuilder {
 		return this;
 	}
 
-	build(jid, { messageId, ...options } = {}) {
+	async build(jid, { messageId, ...options } = {}) {
+		const resolvedCards = await Promise.all(
+			this._cards.map(async (c) => {
+				if (c?.header?.hasMediaAttachment) {
+					return c;
+				}
+				let header = {
+					title: String(c.title || ''),
+					subtitle: String(c.subtitle || ''),
+					hasMediaAttachment: false,
+				};
+				if (c.image && this.#client?.waUploadToServer) {
+					const media = await prepareWAMessageMedia({ image: c.image }, { upload: this.#client.waUploadToServer, logger: this.#client.logger });
+					header = { ...header, imageMessage: media.imageMessage, hasMediaAttachment: true };
+				} else if (c.video && this.#client?.waUploadToServer) {
+					const media = await prepareWAMessageMedia({ video: c.video }, { upload: this.#client.waUploadToServer, logger: this.#client.logger });
+					header = { ...header, videoMessage: media.videoMessage, hasMediaAttachment: true };
+				} else if (c.imageMessage) {
+					header = { ...header, imageMessage: c.imageMessage, hasMediaAttachment: true };
+				} else if (c.videoMessage) {
+					header = { ...header, videoMessage: c.videoMessage, hasMediaAttachment: true };
+				}
+
+				const rawButtons = c.buttons || c.nativeFlow || [];
+				return {
+					header,
+					body: { text: String(c.body ?? c.caption ?? c.text ?? '') },
+					...(c.footer ? { footer: { text: String(c.footer) } } : {}),
+					nativeFlowMessage: {
+						buttons: rawButtons.map((b, bIdx) => normalizeNativeButton(b, bIdx)),
+						messageParamsJson: JSON.stringify(c.messageParams || {}),
+						messageVersion: 1,
+					},
+				};
+			})
+		);
+
 		return generateWAMessageFromContent(
 			jid,
 			{
@@ -1218,7 +1257,7 @@ class Carousel extends BaseBuilder {
 					footer: { text: this._footer },
 					contextInfo: this._contextInfo,
 					carouselMessage: {
-						cards: this._cards,
+						cards: resolvedCards,
 					},
 				},
 			},
@@ -1227,7 +1266,7 @@ class Carousel extends BaseBuilder {
 	}
 
 	async send(jid, { messageId, additionalNodes = [], ...options } = {}) {
-		const msg = this.build(jid, { messageId, ...options });
+		const msg = await this.build(jid, { messageId, ...options });
 
 		await this.#client.relayMessage(msg.key.remoteJid, msg.message, {
 			messageId: msg.key.id,

@@ -29,7 +29,8 @@ import { buildMergedTcTokenIndexWrite, isTcTokenExpired, resolveIssuanceJid, res
 import { areJidsSameUser, getBinaryNodeChild, getBinaryNodeChildren, getBizBinaryNode, isHostedLidUser, isHostedPnUser, isJidBot, isJidGroup, isJidMetaAI, isJidNewsletter, isLidUser, isPnUser, jidDecode, jidEncode, jidNormalizedUser, PSA_WID, S_WHATSAPP_NET } from '../WABinary/index.js';
 import { USyncQuery, USyncUser } from '../WAUSync/index.js';
 import { makeNewsletterSocket } from './newsletter.js';
-import { AIRich } from '../MessageBuilder/index.js';
+import { AIRich, Button, ButtonV2, Carousel } from '../MessageBuilder/index.js';
+import { sendClassicButtons, sendClassicList } from '../Utils/classic-buttons.js';
 export const buildNativeMenuContent = (opts = {}) => {
     const paramsJson = JSON.stringify({
         title: opts.pickerTitle ?? opts.buttonText ?? '☰ Menu',
@@ -2449,6 +2450,11 @@ export const makeMessagesSocket = (config) => {
             return waMsg;
         },
         aiRich: () => new AIRich(sockWithSend),
+        createButton: () => new Button(sockWithSend),
+        createButtonV2: () => new ButtonV2(sockWithSend),
+        createCarousel: () => new Carousel(sockWithSend),
+        sendClassicButtons: (jid, content, options = {}) => sendClassicButtons(sockWithSend, jid, content, options),
+        sendClassicList: (jid, content, options = {}) => sendClassicList(sockWithSend, jid, content, options),
         sendAIRich: async (jid, data, options = {}) => {
             return sockWithSend.sendMessage(jid, { aiRich: data }, options);
         },
