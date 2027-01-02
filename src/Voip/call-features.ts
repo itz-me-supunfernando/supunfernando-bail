@@ -594,3 +594,9 @@ export function createCallManager(sock, options = {}) {
 }
 
 export const attachCallSupport = (sock, options) => createCallManager(sock, options);
+
+/**
+ * Join/start a lightweight group voice chat.
+ */
+export const joinVoiceChat = (sock, groupJid, options = {}) =>
+    placeGroupCall(sock, groupJid, options.media || 'silence', { ...options, isLightWeight: true });

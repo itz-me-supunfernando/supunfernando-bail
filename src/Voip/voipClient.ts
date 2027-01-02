@@ -78,6 +78,30 @@ export class ActiveCall extends EventEmitter {
         this.shareScreen = (sharing = true) => __classPrivateFieldGet(this, _ActiveCall_coordinator, "f").setScreenShare(this.callId, !!sharing);
         this.react = (emoji) => __classPrivateFieldGet(this, _ActiveCall_coordinator, "f").sendReaction(this.callId, emoji);
         this.upgradeToVideo = () => __classPrivateFieldGet(this, _ActiveCall_coordinator, "f").startVideoMidCall(this.callId);
+        this._videoQueue = [];
+        this._currentVideo = null;
+        this.enqueueVideo = (source) => {
+            const items = Array.isArray(source) ? source.filter(Boolean) : [source].filter(Boolean);
+            this._videoQueue.push(...items);
+            if (!this._currentVideo && this._videoQueue.length > 0) {
+                this.skipVideo().catch(() => {});
+            }
+            return this._videoQueue.length;
+        };
+        this.skipVideo = async () => {
+            const next = this._videoQueue.shift() ?? null;
+            this._currentVideo = next;
+            if (!next) return false;
+            const coord = __classPrivateFieldGet(this, _ActiveCall_coordinator, "f");
+            if (typeof coord?.swapVideoSource === 'function') {
+                await coord.swapVideoSource(this.callId, next);
+            } else if (typeof coord?.loadVideo === 'function') {
+                await coord.loadVideo(this.callId, next);
+            }
+            return true;
+        };
+        this.queuedVideo = () => this._videoQueue.length;
+        this.nowPlayingVideo = () => this._currentVideo;
         this.end = async () => {
             if (__classPrivateFieldGet(this, _ActiveCall_ended, "f"))
                 return;
@@ -158,6 +182,40 @@ export class VoipClient {
         };
         this.resetCallState = () => {
             __classPrivateFieldGet(this, _VoipClient_activeCalls, "f").clear();
+        };
+        this.callGroup = async (groupJid, opts = {}) => {
+            const coordinator = __classPrivateFieldGet(this, _VoipClient_coordinator, "f");
+            if (!__classPrivateFieldGet(this, _VoipClient_sock, "f") || !coordinator)
+                throw new Error('Not connected. Call connect() first.');
+            if (typeof coordinator.startGroupCall === 'function') {
+                const callId = await coordinator.startGroupCall({
+                    groupJid,
+                    participants: opts.participants,
+                    isVideo: !!(opts.video || opts.isVideo),
+                    isLightWeight: !!opts.isLightWeight,
+                    audioFile: opts.audioSource && opts.audioSource !== 'silence' ? opts.audioSource : undefined,
+                    videoConfig: opts.videoConfig
+                });
+                const activeCall = new ActiveCall(coordinator, callId, opts.durationMs ?? 120000);
+                __classPrivateFieldGet(this, _VoipClient_activeCalls, "f").set(callId, activeCall);
+                return activeCall;
+            }
+            return this.call(groupJid, opts);
+        };
+        this.joinVoiceChat = async (groupJid, opts = {}) => {
+            return this.callGroup(groupJid, { ...opts, isLightWeight: true, video: false, isVideo: false });
+        };
+        this.joinGroupCall = async (invite, opts = {}) => {
+            const coordinator = __classPrivateFieldGet(this, _VoipClient_coordinator, "f");
+            if (!__classPrivateFieldGet(this, _VoipClient_sock, "f") || !coordinator)
+                throw new Error('Not connected. Call connect() first.');
+            if (typeof coordinator.joinOngoingCall === 'function') {
+                const callId = await coordinator.joinOngoingCall({ ...invite, ...opts });
+                const activeCall = new ActiveCall(coordinator, callId, opts.durationMs ?? 120000);
+                __classPrivateFieldGet(this, _VoipClient_activeCalls, "f").set(callId, activeCall);
+                return activeCall;
+            }
+            return this.callGroup(invite?.groupJid || invite?.callCreatorJid, opts);
         };
         this.connect = () => {
             if (__classPrivateFieldGet(this, _VoipClient_coordinator, "f") && __classPrivateFieldGet(this, _VoipClient_sock, "f") === __classPrivateFieldGet(this, _VoipClient_config, "f").existingSocket) {
